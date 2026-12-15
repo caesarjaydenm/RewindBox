@@ -17,7 +17,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ultimate-${{ github.ref }}
+  group: ultimate-${{ github.ref }}-${{ inputs.mode || 'push' }}
   cancel-in-progress: true
 env:
   FLUTTER_SUPPRESS_ANALYTICS: 'true'
@@ -47,11 +47,22 @@ jobs:
             test/storage_tools_row_test.dart test/system_repository_test.dart \
             test/system_info_catalog_coverage_test.dart
   original-suite:
+    # The same tests on this branch and on the untouched original sources, so
+    # that failures caused by RewindBox Ultimate stand out.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: branch
+            ref: ''
+          - name: original
+            ref: 440eeec117a04face1e4fd3655a3188a89408f3e
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ matrix.ref }}
           persist-credentials: false
       - uses: subosito/flutter-action@v2
         with:
@@ -81,12 +92,12 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: test-log
+          name: test-log-${{ matrix.name }}
           path: build/ultimate/
           if-no-files-found: ignore
   ipa:
     needs: checks
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 60
     env:
       MODE: ${{ inputs.mode || 'test-lite' }}

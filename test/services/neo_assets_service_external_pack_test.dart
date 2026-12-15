@@ -117,6 +117,7 @@ void main() {
       expect(uncovered, {
         'amazon',
         'gog',
+        'ios',
         'music',
         'pet',
         'pico',

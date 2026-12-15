@@ -406,7 +406,8 @@ void main() {
       // removed, iOS lists four tools and the BIOS checker is the third row,
       // index 2, checked below. The Cheats & Enhancements catalogue is the
       // fifth (docs/ENHANCEMENTS.md).
-      expect(key.currentState!.getItemCount(), 5);
+      // RewindBox Ultimate is the sixth tool.
+      expect(key.currentState!.getItemCount(), 6);
       expect(find.text(english['biosCheckerTitle']!), findsOneWidget);
       expect(find.text(english['biosCheckerSubtitle']!), findsOneWidget);
 

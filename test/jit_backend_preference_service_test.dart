@@ -70,7 +70,7 @@ void main() {
 
         expect(
           state.getItemCount(),
-          platform == TargetPlatform.iOS ? 5 : 2,
+          platform == TargetPlatform.iOS ? 6 : 2,
           reason:
               'Controller navigation must match the visible tools on $platform',
         );
@@ -106,7 +106,10 @@ void main() {
     expect(tools, contains('if (index == 4 && _showEnhancements)'));
     expect(RegExp(r'index == 4').allMatches(tools).length, 1);
     expect(tools, contains('builder: (_) => const EnhancementsCatalogScreen()'));
-    expect(tools, isNot(contains('index == 5')));
+    // Index 5 is RewindBox Ultimate (docs/ultimate/FEATURES.md).
+    expect(tools, contains('if (index == 5 && _showEnhancements)'));
+    expect(RegExp(r'index == 5').allMatches(tools).length, 1);
+    expect(tools, isNot(contains('index == 6')));
     expect(tools, isNot(contains('showNeoPlayDialog(context)')));
     expect(tools, isNot(contains('LocalJitTunnel')));
     expect(tools, isNot(contains('VPN')));
