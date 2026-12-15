@@ -210,17 +210,16 @@ class _BacklogScreenState extends State<BacklogScreen> {
         if (total > 0)
           SliverToBoxAdapter(
             child: Padding(
-              padding: EdgeInsets.only(bottom: 10.r),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              padding: EdgeInsets.only(bottom: 2.r),
+              child: Row(
                 children: [
                   Text(
                     '$done of $total completed · '
                     '${(100 * done / total).round()}%',
                     style: TextStyle(fontSize: 11.r),
                   ),
-                  SizedBox(height: 6.r),
-                  StatusBar(counts),
+                  SizedBox(width: 12.r),
+                  Expanded(child: StatusBar(counts)),
                 ],
               ),
             ),
@@ -229,7 +228,7 @@ class _BacklogScreenState extends State<BacklogScreen> {
           const SliverToBoxAdapter(child: PartTitle('Keep playing')),
           SliverToBoxAdapter(
             child: SizedBox(
-              height: 112.r,
+              height: 100.r,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 clipBehavior: Clip.none,
@@ -257,7 +256,7 @@ class _BacklogScreenState extends State<BacklogScreen> {
         ],
         SliverToBoxAdapter(
           child: Padding(
-            padding: EdgeInsets.symmetric(vertical: 12.r),
+            padding: EdgeInsets.symmetric(vertical: 10.r),
             child: Wrap(
               spacing: 6.r,
               runSpacing: 6.r,

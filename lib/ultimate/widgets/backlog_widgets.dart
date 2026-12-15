@@ -451,6 +451,7 @@ class StatusBar extends StatelessWidget {
     child: SizedBox(
       height: 6.r,
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (final status in const [
             BacklogStatus.completed,

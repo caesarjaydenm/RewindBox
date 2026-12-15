@@ -18,6 +18,8 @@ import 'package:neostation/ultimate/data/ultimate_database.dart';
 import 'package:neostation/ultimate/screens/backlog_screen.dart';
 import 'package:neostation/ultimate/screens/collections_screen.dart';
 import 'package:neostation/ultimate/screens/playtime_editor.dart';
+import 'package:neostation/ultimate/widgets/backlog_widgets.dart';
+import 'package:neostation/ultimate/widgets/ultimate_ui.dart';
 import 'package:path/path.dart' as path;
 import 'package:provider/provider.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite;
@@ -250,6 +252,45 @@ void main() {
         find.byType(CustomScrollView),
         const Offset(0, -420),
       ),
+    );
+  });
+
+  testWidgets('the controller reaches the last game', (tester) async {
+    await show(
+      tester,
+      'backlog_controller',
+      const BacklogScreen(),
+      then: () async {
+        Future<void> press(TraversalDirection direction) async {
+          UltimateTabHost.move(direction);
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 250));
+        }
+
+        bool onCard(String title) =>
+            primaryFocus!.context!
+                .findAncestorWidgetOfExactType<BacklogCard>()
+                ?.title ==
+            title;
+        for (var i = 0; i < 8; i++) {
+          await press(TraversalDirection.down);
+        }
+        for (var i = 0; i < 8 && !onCard('Dust'); i++) {
+          await press(TraversalDirection.right);
+        }
+        expect(onCard('Dust'), isTrue);
+        for (var i = 0; i < 10; i++) {
+          await press(TraversalDirection.up);
+        }
+        expect(
+          primaryFocus!.context!.findAncestorWidgetOfExactType<UltimateButton>(),
+          isNotNull,
+          reason: 'back to the buttons at the top',
+        );
+        for (var i = 0; i < 4; i++) {
+          await press(TraversalDirection.down);
+        }
+      },
     );
   });
 
