@@ -380,3 +380,9 @@ Full terms and modification details are in `assets/legal/Lottie-Simple-License.t
 and `assets/legal/Mau-Ali-Tab-Motion.txt`, available in the app credits.
 The original five-tab scene is adapted to RewindBox's variable real tabs with
 the existing Flutter renderer; no dotLottie runtime dependency is introduced.
+
+## Tonkatsu Box
+
+The backlog status model and its date rules are adapted from Tonkatsu Box
+0.47.0 (https://github.com/hacan359/tonkatsu_box), MIT License, Copyright (c)
+2025 hacan359. See `Tonkatsu-Box-MIT.txt`.
