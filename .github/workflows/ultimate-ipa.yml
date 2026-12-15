@@ -1,0 +1,155 @@
+# RewindBox Ultimate: checks, then an IPA for iLoader.
+#
+# Only Frameworks/App.framework is compiled. It is placed in the published
+# RewindBox 0.0.11 IPA, whose native engines are kept as they are. See
+# docs/ultimate/BUILD_AND_INSTALL.md.
+name: RewindBox Ultimate
+on:
+  push:
+    branches: [rewindbox-ultimate]
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "test-lite or test: installs next to RewindBox. upgrade: updates it in place."
+        type: choice
+        options: [test-lite, test, upgrade]
+        default: test-lite
+permissions:
+  contents: read
+concurrency:
+  group: ultimate-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  FLUTTER_SUPPRESS_ANALYTICS: 'true'
+  BASE_URL: https://github.com/TarbleFR/RewindBox/releases/download/0.0.11/RewindBox-0.0.11.ipa
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.2
+          channel: stable
+          cache: true
+      - name: Resolve the locked dependencies
+        run: flutter pub get --enforce-lockfile
+      - name: Check the storage schema
+        run: python3 -B test/ultimate/schema_test.py
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings lib test/ultimate
+      - name: Test RewindBox Ultimate and the files it changes
+        run: |
+          flutter test test/ultimate test/nav_tabs_test.dart \
+            test/storage_tools_row_test.dart test/system_repository_test.dart \
+            test/system_info_catalog_coverage_test.dart
+      - name: Run the whole original test suite
+        # Informative: part of it checks the delivery of the original project.
+        id: full
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          mkdir -p build/ultimate
+          flutter test --reporter expanded 2>&1 | tee build/ultimate/full-tests.txt
+      - name: Summarize the original suite
+        if: always()
+        run: |
+          {
+            echo "### Original test suite: ${{ steps.full.outcome }}"
+            echo '```'
+            tail -n 5 build/ultimate/full-tests.txt 2>/dev/null || true
+            grep -E '\[E\]' build/ultimate/full-tests.txt 2>/dev/null | sort -u | head -n 60 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-log
+          path: build/ultimate/
+          if-no-files-found: ignore
+  ipa:
+    needs: checks
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      MODE: ${{ inputs.mode || 'test-lite' }}
+      SCREENSCRAPER_DEV_ID: ${{ secrets.SCREENSCRAPER_DEV_ID }}
+      SCREENSCRAPER_DEV_PASSWORD: ${{ secrets.SCREENSCRAPER_DEV_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '26.3'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.2
+          channel: stable
+          cache: true
+      - name: Resolve the locked dependencies
+        run: flutter pub get --enforce-lockfile
+      - name: Create the iOS host the Flutter build reads
+        run: |
+          set -euo pipefail
+          flutter precache --ios
+          python3 packages/dolphin_internal_bridge/ci/build_support.py scaffold
+      - name: Compile App.framework
+        run: |
+          set -euo pipefail
+          DEFINES="$(python3 - <<'PY'
+          import base64, os
+          values = {
+              'NEOSTATION_EXPERIMENTAL_STIKJIT_MELONX': 'true',
+              'NEOSTATION_MELONX_BUNDLE_ID': 'com.nur.nx',
+          }
+          for name in ('SCREENSCRAPER_DEV_ID', 'SCREENSCRAPER_DEV_PASSWORD'):
+              value = os.environ.get(name, '').strip()
+              if value:
+                  values[name] = value
+          print(','.join(base64.b64encode(f'{k}={v}'.encode()).decode() for k, v in values.items()))
+          PY
+          )"
+          if [ -z "${SCREENSCRAPER_DEV_ID:-}" ]; then
+            echo '::warning::No ScreenScraper developer credentials: scraping will not work in this build.'
+          fi
+          mkdir -p build/ultimate/products
+          # The arguments Xcode passes in a release build (flutter_tools/bin/xcode_backend.dart).
+          flutter assemble --no-version-check \
+            --output="$PWD/build/ultimate/products/" \
+            -dTargetPlatform=ios \
+            -dTargetFile=lib/main.dart \
+            -dBuildMode=release \
+            -dConfiguration=Release \
+            -dIosArchs=arm64 \
+            -dSdkRoot="$(xcrun --sdk iphoneos --show-sdk-path)" \
+            -dTreeShakeIcons=true \
+            -dTrackWidgetCreation=false \
+            -dDartObfuscation=false \
+            -dAction=build \
+            -dSrcRoot="$PWD/ios" \
+            --DartDefines="$DEFINES" \
+            release_ios_bundle_flutter_assets
+          ls -la build/ultimate/products/App.framework
+      - name: Download the original IPA
+        run: curl --fail --location --retry 3 --output build/ultimate/base.ipa "$BASE_URL"
+      - name: Build the IPA
+        run: |
+          set -euo pipefail
+          mkdir -p build/ultimate/out
+          python3 -B build-utils/ultimate/graft_ipa.py \
+            --base build/ultimate/base.ipa \
+            --framework build/ultimate/products/App.framework \
+            --mode "$MODE" \
+            --output "build/ultimate/out/RewindBox-Ultimate-$MODE.ipa" \
+            | tee build/ultimate/out/receipt.json
+          cat build/ultimate/out/receipt.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RewindBox-Ultimate-${{ env.MODE }}
+          path: build/ultimate/out/
+          if-no-files-found: error
+          compression-level: 0
