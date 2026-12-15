@@ -19,7 +19,7 @@ the strip without the scaling that the real header applies.
 | The official build needs the maintainer's private engine archives. | Only `App.framework` is compiled and placed in the published IPA. |
 | The app has 7 helper extensions, so 8 App IDs. Free Apple accounts allow 10 per week. | `test-lite` build without helpers. |
 | The NFS IPA registers no URL scheme. | It can only be opened through an Apple Shortcut. |
-| Valve documents no link that starts a game in Steam Link on iOS. | The app is opened; the game is chosen there. |
+| Valve documents no link that starts a game in Steam Link on iOS. | A helper on the PC starts the game, then the app is opened. Without it the game is chosen there. |
 
 ## Phases
 
@@ -69,6 +69,7 @@ the strip without the scaling that the real header applies.
 
 1. `test-lite`: the three tabs, controller focus, adding a game, NFS launch and
    return, automatic playtime, also after iOS closed RewindBox.
+2. PC helper: does Steam Link show the game already running on the PC?
 2. Steam Link and NFS: do they open directly, or through the shortcut?
 3. Boot animation before an emulated game, with sound, then skipped.
 4. Backup, then restore into the test installation.

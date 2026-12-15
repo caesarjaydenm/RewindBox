@@ -22,7 +22,7 @@ FROM user_roms r JOIN app_systems s ON s.id = r.app_system_id''');
 
   static int _int(Object? value) => int.tryParse('$value') ?? 0;
 
-  /// Playtime only grows here. A lower value comes from [set] alone, so a
+  /// Playtime only grows here. A lower value comes from [note] alone, so a
   /// library that was emptied and played for a minute cannot overwrite it.
   static Future<void> capture() async {
     final rows = await _library();
@@ -109,17 +109,7 @@ WHERE rom_path = ?''',
     return restored;
   }
 
-  /// Sets the total by hand, also to a lower value.
-  static Future<void> set(GameRef ref, int seconds) async {
-    final main = await SqliteService.getDatabase();
-    await main.rawUpdate(
-      'UPDATE user_roms SET play_time = ? WHERE filename = ? AND '
-      'app_system_id IN (SELECT id FROM app_systems WHERE folder_name = ?)',
-      [seconds, ref.filename, ref.system],
-    );
-    await note(ref, seconds);
-  }
-
+  /// Records an exact total, for the reset of RewindBox's own game options.
   static Future<void> note(GameRef ref, int seconds) async {
     (await UltimateDatabase.open()).execute(
       'INSERT INTO playtime_ledger (system_folder, filename, play_time) '

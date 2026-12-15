@@ -17,7 +17,6 @@ import 'package:neostation/ultimate/data/game_ref.dart';
 import 'package:neostation/ultimate/data/ultimate_database.dart';
 import 'package:neostation/ultimate/screens/backlog_screen.dart';
 import 'package:neostation/ultimate/screens/collections_screen.dart';
-import 'package:neostation/ultimate/screens/playtime_editor.dart';
 import 'package:neostation/ultimate/widgets/backlog_widgets.dart';
 import 'package:neostation/ultimate/widgets/ultimate_ui.dart';
 import 'package:path/path.dart' as path;
@@ -308,14 +307,5 @@ void main() {
 
   testWidgets('collections from the console menu', (tester) async {
     await show(tester, 'collections', const CollectionsScreen(asPage: true));
-  });
-
-  testWidgets('playtimes', (tester) async {
-    await show(
-      tester,
-      'playtimes',
-      const PlaytimesPage(),
-      then: () => tester.tap(find.text(_games.first.$1)),
-    );
   });
 }

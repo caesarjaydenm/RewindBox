@@ -11,6 +11,7 @@ import 'package:neostation/services/music_player_service.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../data/backlog_repository.dart';
+import '../data/external_game.dart';
 import '../data/external_games_repository.dart';
 import '../data/game_ref.dart';
 import '../data/play_session.dart';
@@ -20,6 +21,7 @@ import '../widgets/boot_animation_overlay.dart';
 import '../widgets/ultimate_ui.dart';
 import 'boot_animation_service.dart';
 import 'direct_app_launcher.dart';
+import 'pc_helper.dart';
 import 'launch_providers.dart';
 import 'play_statistics.dart';
 
@@ -135,7 +137,15 @@ Future<void> launchExternalGame({
   final watch = AwayWatch();
   try {
     if (!context.mounted) return;
+    // The PC starts the game during the boot animation.
+    final onPc = await PcHelper.handles(entry) ? _PcLaunch(entry) : null;
+    if (!context.mounted) return;
     await playBootAnimationFor(context, system, game);
+    if (!context.mounted) return;
+    if (onPc != null && !await _waitForPc(context, onPc)) {
+      onGameClosed();
+      return;
+    }
     if (!context.mounted) return;
 
     final attempts = LaunchPlanner.plan(
@@ -181,6 +191,7 @@ Future<void> launchExternalGame({
       romPath: entry.romPath,
       used: used,
       watch: watch,
+      onPc: onPc?.result != null,
     );
     onGameClosed();
   } catch (error, stack) {
@@ -195,6 +206,110 @@ Future<void> launchExternalGame({
     watch.dispose();
     GameService.clearLaunchPending();
     await music.resumeAfterGame();
+  }
+}
+
+/// The request to the PC, kept for the dialog and for what follows.
+class _PcLaunch {
+  _PcLaunch(ExternalGame game) : title = game.title {
+    done = PcHelper.launch(game).then<void>(
+      (value) => result = value,
+      onError: (Object error) => problem = error is FormatException
+          ? error.message
+          : 'The PC did not answer.',
+    );
+  }
+
+  final String title;
+  late final Future<void> done;
+  PcLaunchResult? result;
+  String? problem;
+}
+
+/// Waits for the PC. False when the user gives up.
+Future<bool> _waitForPc(BuildContext context, _PcLaunch launch) async {
+  if (launch.result == PcLaunchResult.running) return true;
+  return await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => _PcDialog(launch),
+      ) ??
+      false;
+}
+
+class _PcDialog extends StatefulWidget {
+  const _PcDialog(this.launch);
+  final _PcLaunch launch;
+
+  @override
+  State<_PcDialog> createState() => _PcDialogState();
+}
+
+class _PcDialogState extends State<_PcDialog> {
+  bool _closed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(
+      widget.launch.done.then((_) {
+        if (!mounted || _closed) return;
+        widget.launch.problem == null ? _close(true) : setState(() {});
+      }),
+    );
+  }
+
+  void _close(bool open) {
+    if (_closed) return;
+    _closed = true;
+    Navigator.of(context).pop(open);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final problem = widget.launch.problem;
+    return UltimateNavScope(
+      onBack: () => _close(false),
+      child: Dialog(
+        insetPadding: EdgeInsets.symmetric(horizontal: 40.r, vertical: 16.r),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: 420.r),
+          child: SingleChildScrollView(
+            padding: EdgeInsets.all(16.r),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  problem == null
+                      ? 'Starting ${widget.launch.title} on your PC'
+                      : 'The game was not started on your PC',
+                  style: TextStyle(fontSize: 14.r, fontWeight: FontWeight.w700),
+                ),
+                SizedBox(height: 10.r),
+                if (problem == null)
+                  const LinearProgressIndicator()
+                else
+                  Text(problem, style: TextStyle(fontSize: 11.r)),
+                SizedBox(height: 12.r),
+                UltimateTile(
+                  icon: Icons.cast_rounded,
+                  title: problem == null
+                      ? 'Open Steam Link now'
+                      : 'Open Steam Link anyway',
+                  onTap: () => _close(true),
+                ),
+                UltimateTile(
+                  icon: Icons.close_rounded,
+                  title: 'Cancel',
+                  onTap: () => _close(false),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -246,6 +361,7 @@ Future<void> showExternalSession(
   required String? romPath,
   LaunchAttempt? used,
   AwayWatch? watch,
+  bool onPc = false,
   bool returned = false,
 }) => showDialog<void>(
   context: context,
@@ -255,6 +371,7 @@ Future<void> showExternalSession(
     romPath: romPath,
     used: used,
     watch: watch,
+    onPc: onPc,
     returned: returned,
   ),
 );
@@ -265,6 +382,7 @@ class _ExternalSessionDialog extends StatefulWidget {
     required this.romPath,
     required this.used,
     required this.watch,
+    required this.onPc,
     required this.returned,
   });
 
@@ -272,6 +390,7 @@ class _ExternalSessionDialog extends StatefulWidget {
   final String? romPath;
   final LaunchAttempt? used;
   final AwayWatch? watch;
+  final bool onPc;
   final bool returned;
 
   @override
@@ -365,8 +484,7 @@ class _ExternalSessionDialogState extends State<_ExternalSessionDialog> {
       if (automatic && minutes > 0 && mounted) {
         notify(
           context,
-          '${formatPlayTime(minutes * 60)} added to ${session.title}. '
-          'Press L3 on the game to correct it.',
+          '${formatPlayTime(minutes * 60)} added to ${session.title}.',
         );
       }
     } catch (error) {
@@ -439,6 +557,8 @@ class _ExternalSessionDialogState extends State<_ExternalSessionDialog> {
           child: Text(
             used.opensGame
                 ? 'Opened with ${used.label}.'
+                : widget.onPc
+                ? 'Started on your PC. Opened ${used.label}.'
                 : 'Opened ${used.label}. Choose the game there: '
                       'it cannot be started directly.',
             style: TextStyle(fontSize: 11.r),

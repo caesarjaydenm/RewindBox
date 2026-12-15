@@ -202,7 +202,8 @@ class _ExternalGameEditorState extends State<ExternalGameEditor> {
             icon: Icons.launch_rounded,
             title: 'Launch method',
             subtitle: game.method == LaunchMethod.provider
-                ? 'Open Steam Link, then choose the game there'
+                ? 'Open Steam Link. With a paired gaming PC, the game starts '
+                      'there first.'
                 : game.method.label,
             onTap: _method,
           ),
@@ -237,7 +238,8 @@ class _ExternalGameEditorState extends State<ExternalGameEditor> {
               icon: Icons.tag_rounded,
               title: 'Steam App ID',
               subtitle: game.steamAppId.isEmpty
-                  ? 'Optional. Leave empty for a non-Steam game.'
+                  ? 'Needed to start the game on your PC. It is the number in '
+                        'the address of its Steam store page.'
                   : game.steamAppId,
               onTap: () => _text(
                 'Steam App ID',

@@ -159,10 +159,11 @@ void main() {
     await PlaytimeLedger.restore();
     expect((await stored()).$1, 7200);
 
-    // A correction by hand does, also to a lower value.
-    await PlaytimeLedger.set(ref, 600);
+    // The reset of RewindBox's own game options does.
+    await library.execute('UPDATE user_roms SET play_time = 0');
+    await PlaytimeLedger.note(ref, 0);
     await PlaytimeLedger.capture();
     await PlaytimeLedger.restore();
-    expect((await stored()).$1, 600);
+    expect((await stored()).$1, 0);
   });
 }

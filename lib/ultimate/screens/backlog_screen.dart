@@ -13,7 +13,6 @@ import '../services/play_statistics.dart';
 import '../widgets/backlog_widgets.dart';
 import '../widgets/ultimate_ui.dart';
 import 'game_picker.dart';
-import 'playtime_editor.dart';
 
 /// Backlog manager. The status model and its date rules come from Tonkatsu
 /// Box (MIT, see `backlog_status.dart`).
@@ -534,22 +533,6 @@ class _BacklogEditorState extends State<BacklogEditor> {
             ),
           ] else
             SizedBox(height: 12.r),
-          if (game != null)
-            UltimateTile(
-              icon: Icons.timer_rounded,
-              title: 'Edit playtime',
-              subtitle: formatPlayTime(game.playTime),
-              onTap: () async {
-                if (await editPlaytime(
-                  context,
-                  ref: game.ref,
-                  title: game.title,
-                  seconds: game.playTime,
-                )) {
-                  await _load();
-                }
-              },
-            ),
           if (entry != null)
             UltimateTile(
               icon: Icons.remove_circle_outline_rounded,

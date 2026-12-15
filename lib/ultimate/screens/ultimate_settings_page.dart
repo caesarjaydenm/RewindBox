@@ -11,10 +11,10 @@ import '../data/ultimate_database.dart';
 import '../services/artwork_picker.dart';
 import '../services/backup_service.dart';
 import '../services/external_launch.dart';
+import '../services/pc_helper.dart';
 import '../services/steam_library_service.dart';
 import '../widgets/ultimate_ui.dart';
 import 'boot_settings_page.dart';
-import 'playtime_editor.dart';
 
 /// Opened from Settings › Tools.
 class UltimateSettingsPage extends StatefulWidget {
@@ -25,6 +25,7 @@ class UltimateSettingsPage extends StatefulWidget {
 }
 
 class _UltimateSettingsPageState extends State<UltimateSettingsPage> {
+  String _pc = '';
   ExternalTimeMode _timeMode = ExternalTimeMode.estimate;
   String _steamShortcut = '';
   String _backupFolder = '';
@@ -41,9 +42,11 @@ class _UltimateSettingsPageState extends State<UltimateSettingsPage> {
     final shortcut =
         await UltimateDatabase.setting('steam_link_shortcut') ?? '';
     final folder = await BackupService.displayFolder();
+    final pc = await PcHelper.pairedName();
     if (!mounted) return;
     setState(() {
       _timeMode = mode;
+      _pc = pc;
       _steamShortcut = shortcut;
       _backupFolder = folder;
     });
@@ -85,6 +88,43 @@ class _UltimateSettingsPageState extends State<UltimateSettingsPage> {
     if (name == null) return;
     await UltimateDatabase.saveSetting('steam_link_shortcut', name.trim());
     await _load();
+  }
+
+  Future<void> _gamingPc() async {
+    var action = 'pair';
+    if (_pc.isNotEmpty) {
+      final choice = await pickUltimate<String>(
+        context,
+        title: _pc,
+        options: const [
+          (value: 'test', label: 'Test the connection'),
+          (value: 'pair', label: 'Enter another code'),
+          (value: 'forget', label: 'Forget this PC'),
+        ],
+      );
+      if (choice == null || !mounted) return;
+      action = choice;
+    }
+    if (action == 'forget') {
+      await PcHelper.forget();
+      return _load();
+    }
+    if (action == 'test') {
+      return _run(() async {
+        final name = await PcHelper.test();
+        if (mounted) notify(context, '$name is ready.');
+      });
+    }
+    final code = await promptUltimate(
+      context,
+      title: 'Pairing code shown on the PC',
+    );
+    if (code == null || code.trim().isEmpty || !mounted) return;
+    await _run(() async {
+      final name = await PcHelper.pair(code);
+      await _load();
+      if (mounted) notify(context, 'Paired with $name.');
+    });
   }
 
   Future<void> _backup() => _run(() async {
@@ -149,12 +189,13 @@ class _UltimateSettingsPageState extends State<UltimateSettingsPage> {
           onTap: _chooseTime,
         ),
         UltimateTile(
-          icon: Icons.edit_calendar_rounded,
-          title: 'Edit playtime',
-          subtitle: 'Correct the total of any game',
-          onTap: () => Navigator.of(context).push<void>(
-            MaterialPageRoute(builder: (_) => const PlaytimesPage()),
-          ),
+          icon: Icons.computer_rounded,
+          title: _busy ? 'Working' : 'Gaming PC',
+          subtitle: _pc.isEmpty
+              ? 'Starts Steam games on your PC before Steam Link opens. Needs '
+                    'the RewindBox PC Helper.'
+              : 'Paired with $_pc',
+          onTap: _busy ? null : _gamingPc,
         ),
         UltimateTile(
           icon: Icons.bolt_rounded,

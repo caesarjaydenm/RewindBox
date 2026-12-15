@@ -19,3 +19,4 @@ test/fixtures/rpcs3_cell539.diff -whitespace
 
 # Exact device597 inverse delta must retain mixed original line endings.
 test/rpcs3_device597/core-delta.patch -text -whitespace
+tools/pc-helper/*.cmd -text

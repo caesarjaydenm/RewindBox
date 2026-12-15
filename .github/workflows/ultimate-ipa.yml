@@ -67,6 +67,41 @@ jobs:
           name: screens
           path: build/ultimate/screens
           if-no-files-found: ignore
+  pc-helper:
+    # Compiles the helper the way a user does and talks to it with the code of
+    # the app. Nothing is started: the helper runs with --dry-run.
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.2
+          channel: stable
+          cache: true
+      - name: Resolve the locked dependencies
+        run: flutter pub get --enforce-lockfile
+      - name: Compile the helper
+        shell: cmd
+        run: call "tools\pc-helper\Start RewindBox Helper.cmd" --only-compile
+      - name: Talk to the helper
+        shell: pwsh
+        run: |
+          $exe = "$env:LOCALAPPDATA\RewindBoxHelper\RewindBoxHelper.exe"
+          $folder = "$env:RUNNER_TEMP\helper"
+          $helper = Start-Process $exe "--headless --dry-run --port 48711 --folder $folder" -PassThru
+          Start-Sleep 3
+          $env:HELPER_PORT = '48711'
+          $env:HELPER_CODE = Get-Content "$folder\pairing-code.txt"
+          flutter test test/ultimate/pc_helper_test.dart
+          $result = $LASTEXITCODE
+          Stop-Process $helper
+          Start-Process $exe "--picture window.png --port 48712 --folder $folder" -Wait
+          python -m pip install --quiet pillow
+          python -c "import base64,io;from PIL import Image;o=io.BytesIO();Image.open('window.png').convert('RGB').save(o,'JPEG',quality=80);t=base64.b64encode(o.getvalue()).decode();[print('PICTURE','helper',t[i:i+4000]) for i in range(0,len(t),4000)]"
+          exit $result
   original-suite:
     if: contains(github.event.head_commit.message, '[suite]')
     # The same tests on this branch and on the untouched original sources, so

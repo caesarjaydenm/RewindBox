@@ -9,7 +9,6 @@ import '../widgets/ultimate_ui.dart';
 import 'backlog_screen.dart';
 import 'boot_settings_page.dart';
 import 'external_game_editor.dart';
-import 'playtime_editor.dart';
 
 /// Ultimate actions of one game (L3 in the games lists).
 class GameMenu {
@@ -40,7 +39,6 @@ class GameMenu {
               : 'Backlog: ${backlog.status.label}',
         ),
         (value: 'boot', label: 'Boot animation'),
-        (value: 'time', label: 'Edit playtime'),
         if (added != null) (value: 'edit', label: 'Edit or remove this entry'),
       ],
     );
@@ -64,8 +62,6 @@ class GameMenu {
           ),
         );
         return false;
-      case 'time':
-        return editPlaytime(context, ref: ref, title: title);
       case 'edit':
         return ExternalGameEditor.show(
           context,
