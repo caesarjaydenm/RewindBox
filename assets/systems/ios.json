@@ -1,0 +1,32 @@
+{
+  "system": {
+    "id": "ios",
+    "multidisc": false,
+    "name": "iOS",
+    "short_name": "iOS",
+    "details": {
+      "manufacturer": "Apple",
+      "release_date": "2007-06-29",
+      "description": "Native games installed on this iPhone or iPad, from official releases to native ports. They run on their own, without an emulator.",
+      "type": "virtual",
+      "architecture": "ARM64",
+      "media": [
+        "digital"
+      ],
+      "collection_kind": "software_platform"
+    },
+    "ids": {
+      "screenscraper": null,
+      "retroachievements": null
+    },
+    "folders": [
+      "ios"
+    ],
+    "colors": [
+      "#1C1C1E",
+      "#5AC8FA"
+    ],
+    "extensions": []
+  },
+  "emulators": []
+}

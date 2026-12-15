@@ -2,12 +2,12 @@
   "system": {
     "id": "steam",
     "multidisc": false,
-    "name": "Steam",
-    "short_name": "Steam",
+    "name": "PC / Steam",
+    "short_name": "PC / Steam",
     "details": {
       "manufacturer": "Valve",
       "release_date": "2003-09-12",
-      "description": "Valve's digital distribution platform for PC games.",
+      "description": "PC games streamed from your computer, from Steam or added by hand.",
       "type": "virtual",
       "media": [
         "digital"
