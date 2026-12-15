@@ -3,14 +3,21 @@
 **iOS and PC / Steam platforms.** In the normal console menu. Press L3, or the
 button at the bottom right, to add or edit a game.
 
-**Launching.** Apple Shortcut, custom URL, or Steam Link. Steam Link is opened; the
-game is chosen there. On return, RewindBox proposes a duration to confirm. If iOS
-closed RewindBox meanwhile, it asks at the next start.
+**Launching.** The app itself by its identifier, an Apple Shortcut, or a custom URL.
+Steam Link is opened; the game is chosen there. If iOS refuses direct opening, create
+a shortcut named "Steam Link" with the action "Open App".
+
+**Playtime.** Time in other apps is saved automatically on return. Any total can be
+corrected with L3, in Statistics, in the backlog page of the game, or in Settings ›
+Tools › RewindBox Ultimate › Edit playtime. A second record, independent of file
+paths, gives games their playtime back if an update moves the app's folder. A small
+backup is made once a day; the last five are kept.
 
 **L3 in any games list.** Collections, backlog, boot animation of the game, and for
-added games: add playtime, edit, remove.
+added games: edit, remove. Playtime can be corrected for any game.
 
 **Collections, Backlog, Statistics.** Three tabs after Library, reached with L1/R1.
+Collections is also an entry of the console menu.
 
 **Backlog.** Not started, up next, playing, completed, replaying, dropped, ignored,
 with a rating, notes, dates and a wishlist. A tracked game moves to "Playing" when you

@@ -3,9 +3,15 @@ import '../data/game_ref.dart';
 
 /// One way to leave RewindBox for a game, tried in order.
 class LaunchAttempt {
-  const LaunchAttempt(this.uri, this.label, {this.opensGame = true});
+  const LaunchAttempt(Uri this.uri, this.label, {this.opensGame = true})
+    : bundleId = '';
 
-  final Uri uri;
+  /// Opens the app itself, see `DirectAppLauncher`.
+  const LaunchAttempt.app(this.bundleId, this.label, {this.opensGame = true})
+    : uri = null;
+
+  final Uri? uri;
+  final String bundleId;
   final String label;
 
   /// False when the target only opens an app, where the game is then picked
@@ -21,8 +27,11 @@ abstract class StreamingProvider {
   String get id;
   String get name;
 
-  /// Opens the client itself, without a game.
-  Uri get appUri;
+  /// Identifier of the client, to open it without a game.
+  String get bundleId;
+
+  /// Shortcut used when iOS refuses to open the client directly.
+  String get defaultShortcut;
 
   /// A link that starts [game] directly, or null when the client documents
   /// none.
@@ -33,10 +42,10 @@ abstract class StreamingProvider {
 ///
 /// Valve documents no link that makes the iOS app start a given game, so
 /// [gameUri] is null and only the app is opened. `steam://run/<id>` belongs
-/// to the desktop client, not to this app. The `steamlink` scheme itself is
-/// unverified on a device: when iOS refuses it, the shortcut set in the
-/// Ultimate settings is used. Pairing and streaming settings stay in Steam
-/// Link.
+/// to the desktop client. `steamlink://` is the address of Remote Play
+/// invitations: opening it without one makes Steam Link report "could not
+/// locate remote play invitation" (seen on a device on 15 December 2026), so
+/// it is never used. Pairing and streaming settings stay in Steam Link.
 class SteamLinkProvider extends StreamingProvider {
   const SteamLinkProvider();
 
@@ -45,7 +54,9 @@ class SteamLinkProvider extends StreamingProvider {
   @override
   String get name => 'Steam Link';
   @override
-  Uri get appUri => Uri.parse('steamlink://');
+  String get bundleId => 'com.valvesoftware.SteamLink17';
+  @override
+  String get defaultShortcut => 'Steam Link';
   @override
   Uri? gameUri(ExternalGame game) => null;
 }
@@ -102,6 +113,9 @@ abstract final class LaunchPlanner {
     if (game.method == LaunchMethod.url) {
       add(parse(game.launchUrl), 'custom URL');
     }
+    if (game.system == ExternalSystems.ios && game.bundleId.isNotEmpty) {
+      attempts.add(LaunchAttempt.app(game.bundleId, 'the app itself'));
+    }
     if (game.method != LaunchMethod.provider &&
         game.shortcutName.trim().isNotEmpty) {
       add(shortcut(game.shortcutName), 'shortcut "${game.shortcutName}"');
@@ -109,14 +123,13 @@ abstract final class LaunchPlanner {
     if (game.system == ExternalSystems.pc) {
       final provider = StreamingProviders.of(game.provider);
       add(provider.gameUri(game), provider.name);
-      add(provider.appUri, provider.name, opensGame: false);
-      if (appShortcut.trim().isNotEmpty) {
-        add(
-          shortcut(appShortcut),
-          'shortcut "$appShortcut"',
-          opensGame: false,
-        );
-      }
+      attempts.add(
+        LaunchAttempt.app(provider.bundleId, provider.name, opensGame: false),
+      );
+      final name = appShortcut.trim().isEmpty
+          ? provider.defaultShortcut
+          : appShortcut.trim();
+      add(shortcut(name), 'shortcut "$name"', opensGame: false);
     }
     return attempts;
   }

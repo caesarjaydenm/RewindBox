@@ -9,6 +9,7 @@ import 'package:neostation/ultimate/data/external_games_repository.dart';
 import 'package:neostation/ultimate/data/game_ref.dart';
 import 'package:neostation/ultimate/data/play_session.dart';
 import 'package:neostation/ultimate/data/play_sessions_repository.dart';
+import 'package:neostation/ultimate/data/playtime_ledger.dart';
 import 'package:neostation/ultimate/data/ultimate_database.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite;
 
@@ -129,5 +130,39 @@ void main() {
     expect(entry.dates.startedAt, isNotNull);
     await BacklogRepository.setRating(entry, 14);
     expect((await BacklogRepository.find(ref))!.rating, 10);
+  });
+
+  test('playtime survives an update that moves every file', () async {
+    const ref = GameRef('ios', 'game.iso');
+    Future<void> row(String folder, int seconds, int favorite) =>
+        library.execute(
+          "INSERT INTO user_roms (app_system_id, filename, rom_path, "
+          "play_time, is_favorite) VALUES ('ios', 'game.iso', ?, ?, ?)",
+          ['/$folder/game.iso', seconds, favorite],
+        );
+    Future<(int?, bool)> stored() async {
+      final game = (await GameRepository.getGamesBySystem('ios')).single;
+      return (game.playTime, game.isFavorite);
+    }
+
+    await row('old', 7200, 1);
+    await PlaytimeLedger.capture();
+    await library.execute('DELETE FROM user_roms');
+    await row('new', 0, 0);
+    expect(await PlaytimeLedger.restore(), 1);
+    expect(await stored(), (7200, true));
+    expect(await PlaytimeLedger.restore(), 0, reason: 'nothing left to do');
+
+    // A few minutes in an emptied library do not replace the record.
+    await library.execute('UPDATE user_roms SET play_time = 60');
+    await PlaytimeLedger.capture();
+    await PlaytimeLedger.restore();
+    expect((await stored()).$1, 7200);
+
+    // A correction by hand does, also to a lower value.
+    await PlaytimeLedger.set(ref, 600);
+    await PlaytimeLedger.capture();
+    await PlaytimeLedger.restore();
+    expect((await stored()).$1, 600);
   });
 }

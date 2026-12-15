@@ -9,6 +9,7 @@ import 'package:path/path.dart' as path;
 import 'package:sqlite3/sqlite3.dart' as sqlite;
 
 import '../data/external_games_repository.dart';
+import '../data/playtime_ledger.dart';
 import '../data/ultimate_database.dart';
 
 class RestoreReport {
@@ -59,12 +60,43 @@ class BackupService {
     _log.i('Ultimate: library snapshot written.');
   }
 
-  static Future<File> create() async {
+  static const int _automaticKept = 5;
+
+  /// Once a day, without artwork and boot media. The last five are kept.
+  static Future<void> automatic() async {
+    final last = DateTime.tryParse(
+      await UltimateDatabase.setting('last_automatic_backup') ?? '',
+    );
+    final now = DateTime.now();
+    if (last != null && now.difference(last).inHours.abs() < 24) return;
+    await create(automatic: true);
+    await UltimateDatabase.saveSetting(
+      'last_automatic_backup',
+      now.toIso8601String(),
+    );
+    final directory = await UltimateDatabase.subdirectory('backups');
+    final old = [
+      await for (final entity in directory.list(followLinks: false))
+        if (entity is File &&
+            RegExp(
+              r'^automatic-\d{8}-\d{6}\.zip$',
+            ).hasMatch(path.basename(entity.path)))
+          entity,
+    ]..sort((a, b) => b.path.compareTo(a.path));
+    for (final file in old.skip(_automaticKept)) {
+      await file.delete();
+    }
+  }
+
+  static Future<File> create({bool automatic = false}) async {
     final backups = await UltimateDatabase.subdirectory('backups');
     final stamp = _stamp(DateTime.now());
     final work = await backups.createTemp('work-');
     final target = File(
-      path.join(backups.path, 'RewindBox-library-$stamp.zip'),
+      path.join(
+        backups.path,
+        '${automatic ? 'automatic' : 'RewindBox-library'}-$stamp.zip',
+      ),
     );
     final partial = File('${target.path}.part');
     final encoder = ZipFileEncoder();
@@ -86,7 +118,7 @@ class BackupService {
       await encoder.addFile(manifest, _manifest);
       await encoder.addFile(library, _library);
       await encoder.addFile(own, UltimateDatabase.fileName);
-      for (final folder in _folders) {
+      for (final folder in automatic ? const <String>[] : _folders) {
         final directory = await UltimateDatabase.subdirectory(folder);
         await for (final entity in directory.list(followLinks: false)) {
           if (entity is! File) continue;
@@ -157,6 +189,7 @@ class BackupService {
       await ExternalGamesRepository.reconcile();
       final library = File(path.join(work.path, _library));
       if (await library.exists()) await _mergeLibrary(library.path, report);
+      await PlaytimeLedger.capture();
       return report;
     } finally {
       await input.close();
@@ -188,6 +221,7 @@ class BackupService {
         'collection_games',
         'backlog',
         'boot_animations',
+        'playtime_ledger',
       ]) {
         final columns = db
             .select('PRAGMA restored.table_info($table)')

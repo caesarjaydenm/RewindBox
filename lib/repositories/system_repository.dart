@@ -81,9 +81,9 @@ class SystemRepository {
           }
         }
       }
-      // Native iOS and PC / Steam games are added by hand: both platforms
-      // stay reachable at zero games.
-      for (final folderName in ExternalSystems.all) {
+      // Native iOS and PC / Steam games are added by hand, and Collections
+      // holds none: all three stay reachable at zero games.
+      for (final folderName in ExternalSystems.alwaysVisible) {
         if (visible.any((system) => system.folderName == folderName)) continue;
         for (final system in allSystems) {
           if (system.folderName == folderName) {

@@ -4,7 +4,9 @@ import 'package:neostation/services/logger_service.dart';
 import 'data/external_game.dart';
 import 'data/external_games_repository.dart';
 import 'data/game_ref.dart';
+import 'data/collections_repository.dart';
 import 'data/play_sessions_repository.dart';
+import 'data/playtime_ledger.dart';
 import 'data/ultimate_database.dart';
 import 'services/backup_service.dart';
 import 'services/external_launch.dart';
@@ -19,6 +21,18 @@ abstract final class UltimateStartup {
     await _guard('library snapshot', BackupService.firstRunSnapshot);
     await _guard('added games', ExternalGamesRepository.reconcile);
     await _guard('first game', _addFirstGame);
+    await _guard('playtime record', PlaytimeLedger.capture);
+    await _guard('collections', CollectionsRepository.all);
+  }
+
+  /// After a library scan, which may have recreated rows at new paths.
+  static Future<void> afterScan() async {
+    await _guard('playtime restoration', () async {
+      final restored = await PlaytimeLedger.restore();
+      if (restored > 0) {
+        LoggerService.instance.i('Ultimate: $restored playtimes restored.');
+      }
+    });
   }
 
   /// The test game of the development plan, added once. Removing it is final.
@@ -50,6 +64,9 @@ abstract final class UltimateStartup {
       'open sessions',
       () => resolveOpenExternalSessions(context),
     );
+    // Once the first scan and its artwork had time to settle.
+    await Future<void>.delayed(const Duration(seconds: 30));
+    await _guard('automatic backup', BackupService.automatic);
   }
 
   static Future<void> _guard(

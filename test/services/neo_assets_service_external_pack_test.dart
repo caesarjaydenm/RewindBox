@@ -116,6 +116,7 @@ void main() {
       // default appearance.
       expect(uncovered, {
         'amazon',
+        'collections',
         'gog',
         'ios',
         'music',

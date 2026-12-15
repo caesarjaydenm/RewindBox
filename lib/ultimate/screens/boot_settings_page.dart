@@ -23,7 +23,8 @@ class _BootSettingsPageState extends State<BootSettingsPage> {
   BootSettings? _settings;
 
   static const Set<String> _notPlatforms = {
-    'all', 'favorites', 'music', 'android', 'recent', //
+    'all', 'favorites', 'music', 'android', 'recent',
+    'collections',
   };
 
   @override

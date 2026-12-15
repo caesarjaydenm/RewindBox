@@ -52,7 +52,16 @@ class CollectionEntry {
 class CollectionsRepository {
   CollectionsRepository._();
 
-  static Future<List<GameCollection>> all() async => [
+  /// Number of collections when they were last read, for the console menu.
+  static int knownCount = 0;
+
+  static Future<List<GameCollection>> all() async {
+    final collections = await _all();
+    knownCount = collections.length;
+    return collections;
+  }
+
+  static Future<List<GameCollection>> _all() async => [
     for (final row in (await UltimateDatabase.open()).select('''
 SELECT c.*, (SELECT COUNT(*) FROM collection_games g
              WHERE g.collection_id = c.id) AS game_count

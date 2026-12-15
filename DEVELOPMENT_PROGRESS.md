@@ -51,8 +51,12 @@ the strip without the scaling that the real header applies.
 - Scraping through ScreenScraper needs developer credentials at build time.
   Those of the original project are private. Without your own, scraping does not
   work in this build (existing artwork and texts stay).
-- The `steamlink://` address is unverified on iOS. Set the Steam Link shortcut in
-  Settings › Tools › RewindBox Ultimate as a fallback.
+- `steamlink://` is the address of Remote Play invitations: on the iPhone it
+  opened Steam Link with an invitation error, so it is no longer used. RewindBox
+  now opens the app by its identifier, through a private iOS call that is
+  unverified on a device. If iOS refuses, the shortcut "Steam Link" is used.
+- Automatic time in other apps is the time away from RewindBox. After 12 hours
+  (4 if iOS closed RewindBox meanwhile) the time is asked instead.
 - iOS reports success when Shortcuts opens, even if the shortcut does not exist.
 - The iOS tile has a logo but no Glacier illustration. A custom background can be
   set in the platform settings.
@@ -64,8 +68,8 @@ the strip without the scaling that the real header applies.
 ## To verify on the iPhone
 
 1. `test-lite`: the three tabs, controller focus, adding a game, NFS launch and
-   return, the playtime question after iOS closed RewindBox.
-2. Steam Link: does `steamlink://` open it?
+   return, automatic playtime, also after iOS closed RewindBox.
+2. Steam Link and NFS: do they open directly, or through the shortcut?
 3. Boot animation before an emulated game, with sound, then skipped.
 4. Backup, then restore into the test installation.
 5. `upgrade` over the real installation only after the points above.

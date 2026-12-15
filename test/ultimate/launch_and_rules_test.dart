@@ -7,6 +7,7 @@ import 'package:neostation/ultimate/data/backlog_status.dart';
 import 'package:neostation/ultimate/data/external_game.dart';
 import 'package:neostation/ultimate/data/game_ref.dart';
 import 'package:neostation/ultimate/services/boot_animation_service.dart';
+import 'package:neostation/ultimate/services/direct_app_launcher.dart';
 import 'package:neostation/ultimate/services/launch_providers.dart';
 import 'package:neostation/ultimate/services/steam_library_service.dart';
 import 'package:neostation/utils/nav_tabs.dart';
@@ -67,10 +68,11 @@ void main() {
       entry('steam', LaunchMethod.provider, appId: '620'),
       appShortcut: 'Steam Link',
     );
-    expect(plan.map((attempt) => attempt.uri.scheme), [
-      'steamlink',
-      'shortcuts',
-    ]);
+    expect(plan.first.uri, isNull);
+    expect(plan.first.bundleId, 'com.valvesoftware.SteamLink17');
+    expect(plan.last.uri.toString(), contains('name=Steam%20Link'));
+    // That address belongs to Remote Play invitations.
+    expect(plan.any((attempt) => attempt.uri?.scheme == 'steamlink'), isFalse);
     expect(plan.every((attempt) => !attempt.opensGame), isTrue);
   });
 
@@ -78,9 +80,38 @@ void main() {
     final plan = LaunchPlanner.plan(
       entry('steam', LaunchMethod.url, url: 'moonlight://x'),
     );
-    expect(plan.first.uri.scheme, 'moonlight');
+    expect(plan.first.uri!.scheme, 'moonlight');
     expect(plan.first.opensGame, isTrue);
-    expect(plan.last.uri.scheme, 'steamlink');
+    expect(plan.last.uri!.scheme, 'shortcuts');
+  });
+
+  test('a native game with an identifier is opened directly first', () {
+    const game = ExternalGame(
+      id: 'g1',
+      system: 'ios',
+      filename: 'g1.x',
+      title: 'NFS',
+      method: LaunchMethod.shortcut,
+      shortcutName: 'NFSMW',
+      bundleId: 'com.bep1s.nfsmwios',
+    );
+    final plan = LaunchPlanner.plan(game);
+    expect(plan.first.bundleId, 'com.bep1s.nfsmwios');
+    expect(plan.last.uri!.scheme, 'shortcuts');
+  });
+
+  test('the identifier also takes the team added by the sideloading tool', () {
+    expect(
+      DirectAppLauncher.candidates(
+        'com.bep1s.nfsmwios',
+        'com.rewindbox.ultimate.test.ABCDE12345',
+      ),
+      ['com.bep1s.nfsmwios', 'com.bep1s.nfsmwios.ABCDE12345'],
+    );
+    expect(
+      DirectAppLauncher.candidates('a.b', 'com.neogamelab.neostation'),
+      ['a.b'],
+    );
   });
 
   test('a library scan never removes native or streamed games', () {

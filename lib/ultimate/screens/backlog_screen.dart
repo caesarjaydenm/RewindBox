@@ -10,8 +10,10 @@ import '../data/backlog_status.dart';
 import '../data/game_ref.dart';
 import '../services/game_library.dart';
 import '../services/play_statistics.dart';
+import '../widgets/backlog_widgets.dart';
 import '../widgets/ultimate_ui.dart';
 import 'game_picker.dart';
+import 'playtime_editor.dart';
 
 /// Backlog manager. The status model and its date rules come from Tonkatsu
 /// Box (MIT, see `backlog_status.dart`).
@@ -26,6 +28,17 @@ class _BacklogScreenState extends State<BacklogScreen> {
   List<BacklogEntry>? _entries;
   Map<GameRef, LibraryEntry> _games = const {};
   BacklogStatus? _filter;
+  bool _wishlist = false;
+
+  static const List<BacklogStatus> _order = [
+    BacklogStatus.inProgress,
+    BacklogStatus.planned,
+    BacklogStatus.notStarted,
+    BacklogStatus.completed,
+    BacklogStatus.replaying,
+    BacklogStatus.dropped,
+    BacklogStatus.ignored,
+  ];
 
   @override
   void initState() {
@@ -81,22 +94,6 @@ class _BacklogScreenState extends State<BacklogScreen> {
     }
   }
 
-  Future<void> _chooseFilter() async {
-    const everything = 'all';
-    final choice = await pickUltimate<String>(
-      context,
-      title: 'Show',
-      selected: _filter?.value ?? everything,
-      options: [
-        (value: everything, label: 'Everything'),
-        for (final status in BacklogStatus.values)
-          (value: status.value, label: status.label),
-      ],
-    );
-    if (choice == null || !mounted) return;
-    setState(() => _filter = BacklogStatus.tryParse(choice));
-  }
-
   /// Picks an unfinished game at random, for when nothing stands out.
   Future<void> _suggest() async {
     final candidates = [
@@ -145,27 +142,21 @@ class _BacklogScreenState extends State<BacklogScreen> {
     if (mounted) await _load();
   }
 
+  /// Entries of each filter; the wishlist is apart from the library.
+  List<BacklogEntry> _shown(List<BacklogEntry> entries) => [
+    for (final entry in entries)
+      if (_wishlist
+          ? entry.isWishlist
+          : !entry.isWishlist && (_filter == null || entry.status == _filter))
+        entry,
+  ];
+
   @override
   Widget build(BuildContext context) {
     final entries = _entries;
-    final shown = [
-      for (final entry in entries ?? const <BacklogEntry>[])
-        if (_filter == null || entry.status == _filter) entry,
-    ];
-    final files = context.read<FileProvider>();
-    final done = (entries ?? const <BacklogEntry>[])
-        .where((entry) => entry.status == BacklogStatus.completed)
-        .length;
     return UltimateTabHost(
-      title: entries == null || entries.isEmpty
-          ? 'Backlog'
-          : 'Backlog · $done of ${entries.length} completed',
+      title: 'Backlog',
       actions: [
-        UltimateButton(
-          icon: Icons.filter_list_rounded,
-          label: _filter?.label ?? 'Everything',
-          onTap: _chooseFilter,
-        ),
         UltimateButton(
           icon: Icons.casino_rounded,
           label: 'Pick for me',
@@ -173,7 +164,7 @@ class _BacklogScreenState extends State<BacklogScreen> {
         ),
         UltimateButton(
           icon: Icons.bookmark_add_rounded,
-          label: 'Wishlist',
+          label: 'Add a wish',
           onTap: _wish,
         ),
         UltimateButton(
@@ -184,43 +175,157 @@ class _BacklogScreenState extends State<BacklogScreen> {
       ],
       child: entries == null
           ? const Center(child: CircularProgressIndicator())
-          : shown.isEmpty
-          ? UltimateEmpty(
-              entries.isEmpty
-                  ? 'Track what you are playing, what comes next and what you '
-                        'finished. Games move to "Playing" when you launch '
-                        'them.'
-                  : 'No game with this status.',
+          : entries.isEmpty
+          ? const UltimateEmpty(
+              'Track what you are playing, what comes next and what you '
+              'finished. Games move to "Playing" when you launch them.',
             )
-          : ListView.builder(
-              itemCount: shown.length,
-              itemBuilder: (context, index) {
-                final entry = shown[index];
-                final game = _games[entry.ref];
-                final played = game?.playTime ?? 0;
-                return UltimateTile(
-                  leading: UltimateArt(
-                    file: game?.cover(files),
-                    width: 32.r,
-                    height: 42.r,
-                    fallback: entry.isWishlist
-                        ? Icons.bookmark_rounded
-                        : Icons.sports_esports_rounded,
+          : _content(entries),
+    );
+  }
+
+  Widget _content(List<BacklogEntry> entries) {
+    final files = context.read<FileProvider>();
+    final owned = [
+      for (final entry in entries)
+        if (!entry.isWishlist) entry,
+    ];
+    final counts = <BacklogStatus, int>{};
+    for (final entry in owned) {
+      counts[entry.status] = (counts[entry.status] ?? 0) + 1;
+    }
+    final wishes = entries.length - owned.length;
+    final playing = [
+      for (final entry in owned)
+        if (entry.status == BacklogStatus.inProgress ||
+            entry.status == BacklogStatus.replaying)
+          entry,
+    ];
+    final shown = _shown(entries);
+    final done = counts[BacklogStatus.completed] ?? 0;
+    final total = owned.length - (counts[BacklogStatus.ignored] ?? 0);
+    final everything = _filter == null && !_wishlist;
+    return CustomScrollView(
+      slivers: [
+        if (total > 0)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.only(bottom: 10.r),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '$done of $total completed · '
+                    '${(100 * done / total).round()}%',
+                    style: TextStyle(fontSize: 11.r),
                   ),
-                  title: entry.title,
-                  subtitle: [
-                    if (entry.isWishlist)
-                      'Wishlist'
-                    else
-                      game?.systemName ?? '${entry.ref.system} · not installed',
-                    entry.status.label,
-                    if (played > 0) formatPlayTime(played),
-                    if (entry.rating != null) '${entry.rating}/10',
-                  ].join(' · '),
-                  onTap: () => _edit(entry),
-                );
-              },
+                  SizedBox(height: 6.r),
+                  StatusBar(counts),
+                ],
+              ),
             ),
+          ),
+        if (everything && playing.isNotEmpty) ...[
+          const SliverToBoxAdapter(child: PartTitle('Keep playing')),
+          SliverToBoxAdapter(
+            child: SizedBox(
+              height: 112.r,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                clipBehavior: Clip.none,
+                itemCount: playing.length,
+                separatorBuilder: (_, _) => SizedBox(width: 10.r),
+                itemBuilder: (context, index) {
+                  final entry = playing[index];
+                  final game = _games[entry.ref];
+                  final played = game?.playTime ?? 0;
+                  return NowPlayingCard(
+                    title: entry.title,
+                    subtitle: [
+                      game?.systemName ?? 'Not installed',
+                      if (played > 0) formatPlayTime(played),
+                    ].join(' · '),
+                    status: entry.status,
+                    cover: game?.cover(files),
+                    background: game?.background(files),
+                    onTap: () => _edit(entry),
+                  );
+                },
+              ),
+            ),
+          ),
+        ],
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.symmetric(vertical: 12.r),
+            child: Wrap(
+              spacing: 6.r,
+              runSpacing: 6.r,
+              children: [
+                StatusChip(
+                  label: 'All',
+                  icon: Icons.apps_rounded,
+                  color: Theme.of(context).colorScheme.primary,
+                  count: owned.length,
+                  selected: everything,
+                  onTap: () => setState(() {
+                    _filter = null;
+                    _wishlist = false;
+                  }),
+                ),
+                for (final status in _order)
+                  if ((counts[status] ?? 0) > 0 || _filter == status)
+                    StatusChip(
+                      label: status.label,
+                      icon: status.icon,
+                      color: status.color,
+                      count: counts[status] ?? 0,
+                      selected: !_wishlist && _filter == status,
+                      onTap: () => setState(() {
+                        _filter = status;
+                        _wishlist = false;
+                      }),
+                    ),
+                if (wishes > 0 || _wishlist)
+                  StatusChip(
+                    label: 'Wishlist',
+                    icon: Icons.favorite_rounded,
+                    color: const Color(0xFFE58CFF),
+                    count: wishes,
+                    selected: _wishlist,
+                    onTap: () => setState(() => _wishlist = true),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        if (shown.isEmpty)
+          const SliverToBoxAdapter(child: UltimateEmpty('Nothing here yet.'))
+        else
+          SliverGrid.builder(
+            gridDelegate: coverGrid(),
+            itemCount: shown.length,
+            itemBuilder: (context, index) {
+              final entry = shown[index];
+              final game = _games[entry.ref];
+              final played = game?.playTime ?? 0;
+              return BacklogCard(
+                cover: game?.cover(files),
+                title: entry.title,
+                status: entry.status,
+                rating: entry.rating,
+                footnote: entry.isWishlist
+                    ? 'Wishlist'
+                    : [
+                        game?.systemName ?? 'Not installed',
+                        if (played > 0) formatPlayTime(played),
+                      ].join(' · '),
+                onTap: () => _edit(entry),
+              );
+            },
+          ),
+        SliverToBoxAdapter(child: SizedBox(height: 24.r)),
+      ],
     );
   }
 }
@@ -256,6 +361,7 @@ class BacklogEditor extends StatefulWidget {
 
 class _BacklogEditorState extends State<BacklogEditor> {
   BacklogEntry? _entry;
+  LibraryEntry? _game;
 
   @override
   void initState() {
@@ -265,27 +371,18 @@ class _BacklogEditorState extends State<BacklogEditor> {
 
   Future<void> _load() async {
     final entry = await BacklogRepository.find(widget.gameRef);
-    if (mounted) setState(() => _entry = entry);
+    final game = (await GameLibrary.load())
+        .where((game) => game.ref == widget.gameRef)
+        .firstOrNull;
+    if (!mounted) return;
+    setState(() {
+      _entry = entry;
+      _game = game;
+    });
   }
 
   Future<void> _setStatus(BacklogStatus status) async {
     await BacklogRepository.setStatus(widget.gameRef, widget.title, status);
-    await _load();
-  }
-
-  Future<void> _rate(BacklogEntry entry) async {
-    final rating = await pickUltimate<int>(
-      context,
-      title: 'Rating',
-      selected: entry.rating ?? 0,
-      options: [
-        (value: 0, label: 'No rating'),
-        for (var value = 10; value >= 1; value--)
-          (value: value, label: '$value'),
-      ],
-    );
-    if (rating == null) return;
-    await BacklogRepository.setRating(entry, rating == 0 ? null : rating);
     await _load();
   }
 
@@ -308,67 +405,162 @@ class _BacklogEditorState extends State<BacklogEditor> {
   @override
   Widget build(BuildContext context) {
     final entry = _entry;
+    final game = _game;
     final started = entry?.dates.startedAt;
     final completed = entry?.dates.completedAt;
     final play = widget.onPlay;
+    final files = context.read<FileProvider>();
+    final cover = game?.cover(files);
     return UltimatePage(
-      title: widget.title,
+      title: 'Backlog',
       child: ListView(
         children: [
-          if (play != null)
-            UltimateTile(
-              icon: Icons.play_arrow_rounded,
-              title: 'Play',
-              onTap: () {
-                Navigator.of(context).pop();
-                play();
+          ClipRRect(
+            borderRadius: BorderRadius.circular(16.r),
+            child: SizedBox(
+              height: 150.r,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Poster(
+                    file: game?.background(files) ?? cover,
+                    title: widget.title,
+                    cacheWidth: 1400,
+                    showTitle: false,
+                  ),
+                  const DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.bottomCenter,
+                        end: Alignment.topCenter,
+                        colors: [Color(0xE6000000), Color(0x40000000)],
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: EdgeInsets.all(14.r),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(10.r),
+                          child: AspectRatio(
+                            aspectRatio: 0.72,
+                            child: Poster(file: cover, title: widget.title),
+                          ),
+                        ),
+                        SizedBox(width: 14.r),
+                        Expanded(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                widget.title,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 20.r,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              SizedBox(height: 4.r),
+                              Text(
+                                [
+                                  if (game != null) ...[
+                                    game.systemName,
+                                    formatPlayTime(game.playTime),
+                                  ] else
+                                    'Not in the library',
+                                  if (started != null)
+                                    'Started ${_date(started)}',
+                                  if (completed != null)
+                                    'Finished ${_date(completed)}',
+                                ].join(' · '),
+                                style: TextStyle(
+                                  fontSize: 11.r,
+                                  color: Colors.white70,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (play != null)
+                          UltimateButton(
+                            icon: Icons.play_arrow_rounded,
+                            label: 'Play',
+                            onTap: () {
+                              Navigator.of(context).pop();
+                              play();
+                            },
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const PartTitle('Status'),
+          Wrap(
+            spacing: 6.r,
+            runSpacing: 6.r,
+            children: [
+              for (final status in _BacklogScreenState._order)
+                StatusChip(
+                  label: status.label,
+                  icon: status.icon,
+                  color: status.color,
+                  selected: entry?.status == status,
+                  onTap: () => _setStatus(status),
+                ),
+            ],
+          ),
+          if (entry != null) ...[
+            const PartTitle('Rating'),
+            RatingRow(
+              rating: entry.rating,
+              onChanged: (rating) async {
+                await BacklogRepository.setRating(entry, rating);
+                await _load();
               },
             ),
-          for (final status in BacklogStatus.values)
-            UltimateTile(
-              icon: entry?.status == status
-                  ? Icons.radio_button_checked_rounded
-                  : Icons.radio_button_off_rounded,
-              title: status.label,
-              selected: entry?.status == status,
-              onTap: () => _setStatus(status),
-            ),
-          if (entry != null) ...[
-            if (started != null || completed != null)
-              Padding(
-                padding: EdgeInsets.only(bottom: 8.r),
-                child: Text(
-                  [
-                    if (started != null) 'Started ${_date(started)}',
-                    if (completed != null) 'Finished ${_date(completed)}',
-                  ].join(' · '),
-                  style: TextStyle(fontSize: 11.r),
-                ),
-              ),
-            UltimateTile(
-              icon: Icons.star_rounded,
-              title: 'Rating',
-              subtitle: entry.rating == null
-                  ? 'Not rated'
-                  : '${entry.rating}/10',
-              onTap: () => _rate(entry),
-            ),
+            SizedBox(height: 12.r),
             UltimateTile(
               icon: Icons.notes_rounded,
               title: 'Notes',
               subtitle: entry.notes.isEmpty ? 'None' : entry.notes,
               onTap: () => _note(entry),
             ),
+          ] else
+            SizedBox(height: 12.r),
+          if (game != null)
+            UltimateTile(
+              icon: Icons.timer_rounded,
+              title: 'Edit playtime',
+              subtitle: formatPlayTime(game.playTime),
+              onTap: () async {
+                if (await editPlaytime(
+                  context,
+                  ref: game.ref,
+                  title: game.title,
+                  seconds: game.playTime,
+                )) {
+                  await _load();
+                }
+              },
+            ),
+          if (entry != null)
             UltimateTile(
               icon: Icons.remove_circle_outline_rounded,
               title: 'Remove from the backlog',
-              subtitle: 'The game stays in the library.',
+              subtitle: entry.isWishlist ? '' : 'The game stays in the library.',
               onTap: () async {
                 await BacklogRepository.remove(widget.gameRef);
                 if (context.mounted) Navigator.of(context).pop();
               },
             ),
-          ],
         ],
       ),
     );

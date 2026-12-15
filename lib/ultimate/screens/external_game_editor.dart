@@ -327,7 +327,7 @@ class _ExternalGameEditorState extends State<ExternalGameEditor> {
               icon: Icons.fingerprint_rounded,
               title: 'Bundle identifier',
               subtitle: game.bundleId.isEmpty
-                  ? 'Optional, for your reference. iOS cannot launch by it.'
+                  ? 'Optional. Lets RewindBox try to open the app directly.'
                   : game.bundleId,
               onTap: () => _text(
                 'Bundle identifier',

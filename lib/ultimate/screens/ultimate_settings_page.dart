@@ -14,6 +14,7 @@ import '../services/external_launch.dart';
 import '../services/steam_library_service.dart';
 import '../widgets/ultimate_ui.dart';
 import 'boot_settings_page.dart';
+import 'playtime_editor.dart';
 
 /// Opened from Settings › Tools.
 class UltimateSettingsPage extends StatefulWidget {
@@ -24,7 +25,7 @@ class UltimateSettingsPage extends StatefulWidget {
 }
 
 class _UltimateSettingsPageState extends State<UltimateSettingsPage> {
-  ExternalTimeMode _timeMode = ExternalTimeMode.ask;
+  ExternalTimeMode _timeMode = ExternalTimeMode.estimate;
   String _steamShortcut = '';
   String _backupFolder = '';
   bool _busy = false;
@@ -148,11 +149,19 @@ class _UltimateSettingsPageState extends State<UltimateSettingsPage> {
           onTap: _chooseTime,
         ),
         UltimateTile(
+          icon: Icons.edit_calendar_rounded,
+          title: 'Edit playtime',
+          subtitle: 'Correct the total of any game',
+          onTap: () => Navigator.of(context).push<void>(
+            MaterialPageRoute(builder: (_) => const PlaytimesPage()),
+          ),
+        ),
+        UltimateTile(
           icon: Icons.bolt_rounded,
           title: 'Shortcut that opens Steam Link',
           subtitle: _steamShortcut.isEmpty
-              ? 'Used when iOS refuses the Steam Link address. Create a '
-                    'shortcut with the action "Open App", then enter its name.'
+              ? 'Steam Link. Used when iOS does not let RewindBox open the app '
+                    'itself. Create it in Shortcuts with the action "Open App".'
               : _steamShortcut,
           onTap: _editShortcut,
         ),

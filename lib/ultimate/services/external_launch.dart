@@ -19,13 +19,14 @@ import '../data/ultimate_database.dart';
 import '../widgets/boot_animation_overlay.dart';
 import '../widgets/ultimate_ui.dart';
 import 'boot_animation_service.dart';
+import 'direct_app_launcher.dart';
 import 'launch_providers.dart';
 import 'play_statistics.dart';
 
 /// What to do with the time spent in another app.
 enum ExternalTimeMode {
+  estimate('estimate', 'Automatic: the time you were away'),
   ask('ask', 'Ask me when I return'),
-  estimate('estimate', 'Save the time away as an estimate'),
   off('off', 'Do not record it');
 
   const ExternalTimeMode(this.value, this.label);
@@ -34,7 +35,50 @@ enum ExternalTimeMode {
 
   static Future<ExternalTimeMode> load() async {
     final saved = await UltimateDatabase.setting('external_time');
-    return values.firstWhere((mode) => mode.value == saved, orElse: () => ask);
+    return values.firstWhere((mode) => mode.value == saved, orElse: () => estimate);
+  }
+}
+
+/// Notices when RewindBox leaves and returns to the foreground. Created before
+/// the other app opens: iOS can suspend RewindBox at any point after that.
+class AwayWatch with WidgetsBindingObserver {
+  AwayWatch() {
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  DateTime? leftAt;
+  DateTime? returnedAt;
+  VoidCallback? onReturn;
+
+  Duration get away {
+    final left = leftAt, returned = returnedAt;
+    return left == null || returned == null
+        ? Duration.zero
+        : returned.difference(left);
+  }
+
+  /// Whether the other app came up within [limit].
+  Future<bool> left(Duration limit) async {
+    final end = DateTime.now().add(limit);
+    while (leftAt == null && DateTime.now().isBefore(end)) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    return leftAt != null;
+  }
+
+  void dispose() => WidgetsBinding.instance.removeObserver(this);
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.paused) {
+      leftAt ??= DateTime.now();
+    } else if (state == AppLifecycleState.resumed &&
+        leftAt != null &&
+        returnedAt == null) {
+      returnedAt = DateTime.now();
+      onReturn?.call();
+    }
   }
 }
 
@@ -88,6 +132,7 @@ Future<void> launchExternalGame({
   final music = MusicPlayerService();
   await music.pauseForGame();
   String? session;
+  final watch = AwayWatch();
   try {
     if (!context.mounted) return;
     await playBootAnimationFor(context, system, game);
@@ -106,13 +151,16 @@ Future<void> launchExternalGame({
       confidence: SessionConfidence.estimated,
       at: startedAt,
     );
-    final used = await _open(attempts);
+    final used = await _open(attempts, watch);
     if (used == null) {
       await PlaySessionsRepository.discard(session);
       session = null;
       await fail(
         'iOS refused every launch method of this game.',
-        attempts.map((attempt) => '${attempt.label}: ${attempt.uri}').join('\n'),
+        attempts
+            .map((attempt) => '${attempt.label}: '
+                '${attempt.uri ?? attempt.bundleId}')
+            .join('\n'),
       );
       return;
     }
@@ -132,6 +180,7 @@ Future<void> launchExternalGame({
       ),
       romPath: entry.romPath,
       used: used,
+      watch: watch,
     );
     onGameClosed();
   } catch (error, stack) {
@@ -143,15 +192,26 @@ Future<void> launchExternalGame({
     if (session != null) await PlaySessionsRepository.discard(session);
     await fail('The game could not be launched.', '$error');
   } finally {
+    watch.dispose();
     GameService.clearLaunchPending();
     await music.resumeAfterGame();
   }
 }
 
-Future<LaunchAttempt?> _open(List<LaunchAttempt> attempts) async {
+Future<LaunchAttempt?> _open(
+  List<LaunchAttempt> attempts,
+  AwayWatch watch,
+) async {
   for (final attempt in attempts) {
     try {
-      if (await launchUrl(attempt.uri, mode: LaunchMode.externalApplication)) {
+      final uri = attempt.uri;
+      if (uri == null) {
+        // The private call can answer yes without opening anything.
+        if (await DirectAppLauncher.open(attempt.bundleId) &&
+            await watch.left(const Duration(milliseconds: 2500))) {
+          return attempt;
+        }
+      } else if (await launchUrl(uri, mode: LaunchMode.externalApplication)) {
         return attempt;
       }
     } catch (error) {
@@ -185,6 +245,7 @@ Future<void> showExternalSession(
   required PlaySession session,
   required String? romPath,
   LaunchAttempt? used,
+  AwayWatch? watch,
   bool returned = false,
 }) => showDialog<void>(
   context: context,
@@ -193,6 +254,7 @@ Future<void> showExternalSession(
     session: session,
     romPath: romPath,
     used: used,
+    watch: watch,
     returned: returned,
   ),
 );
@@ -202,25 +264,26 @@ class _ExternalSessionDialog extends StatefulWidget {
     required this.session,
     required this.romPath,
     required this.used,
+    required this.watch,
     required this.returned,
   });
 
   final PlaySession session;
   final String? romPath;
   final LaunchAttempt? used;
+  final AwayWatch? watch;
   final bool returned;
 
   @override
   State<_ExternalSessionDialog> createState() => _ExternalSessionDialogState();
 }
 
-class _ExternalSessionDialogState extends State<_ExternalSessionDialog>
-    with WidgetsBindingObserver {
-  /// Longer absences are proposed as zero: the app was most likely left
-  /// open, not played.
-  static const int _plausibleMinutes = 12 * 60;
+class _ExternalSessionDialogState extends State<_ExternalSessionDialog> {
+  /// After a longer absence the time is asked, whatever the setting: the
+  /// game was most likely left open. Shorter when iOS closed RewindBox, as
+  /// the end of the game is then unknown.
+  int get _plausibleMinutes => (widget.returned ? 4 : 12) * 60;
 
-  DateTime? _leftAt;
   late bool _returned = widget.returned;
   int _minutes = 0;
   int _awayMinutes = 0;
@@ -229,13 +292,21 @@ class _ExternalSessionDialogState extends State<_ExternalSessionDialog>
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    if (_returned) _propose(DateTime.now().difference(widget.session.startedAt));
+    final watch = widget.watch;
+    if (_returned) {
+      _propose(DateTime.now().difference(widget.session.startedAt));
+      WidgetsBinding.instance.addPostFrameCallback((_) => _settle());
+    } else if (watch != null) {
+      watch.onReturn = _onReturn;
+      if (watch.returnedAt != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _onReturn());
+      }
+    }
   }
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
+    widget.watch?.onReturn = null;
     super.dispose();
   }
 
@@ -244,35 +315,33 @@ class _ExternalSessionDialogState extends State<_ExternalSessionDialog>
     _minutes = _awayMinutes > _plausibleMinutes ? 0 : _awayMinutes;
   }
 
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (_returned) return;
-    if (state == AppLifecycleState.hidden ||
-        state == AppLifecycleState.paused) {
-      _leftAt ??= DateTime.now();
-    } else if (state == AppLifecycleState.resumed && _leftAt != null) {
-      unawaited(_onReturn());
-    }
-  }
-
   Future<void> _onReturn() async {
     if (_returned || !mounted) return;
-    final left = _leftAt;
     setState(() {
       _returned = true;
-      _propose(left == null ? Duration.zero : DateTime.now().difference(left));
+      _propose(widget.watch?.away ?? Duration.zero);
     });
+    await _settle();
+  }
+
+  /// Records without asking, unless the user wants to be asked or the time
+  /// is not believable.
+  Future<void> _settle() async {
     final mode = await ExternalTimeMode.load();
     if (!mounted) return;
     if (mode == ExternalTimeMode.off) {
       await _finish(0, SessionConfidence.estimated);
     } else if (mode == ExternalTimeMode.estimate &&
         _awayMinutes <= _plausibleMinutes) {
-      await _finish(_minutes, SessionConfidence.estimated);
+      await _finish(_minutes, SessionConfidence.estimated, automatic: true);
     }
   }
 
-  Future<void> _finish(int minutes, SessionConfidence confidence) async {
+  Future<void> _finish(
+    int minutes,
+    SessionConfidence confidence, {
+    bool automatic = false,
+  }) async {
     if (_saving) return;
     setState(() => _saving = true);
     final session = widget.session;
@@ -293,6 +362,13 @@ class _ExternalSessionDialogState extends State<_ExternalSessionDialog>
         }
       }
       await BacklogRepository.notePlayed(session.ref);
+      if (automatic && minutes > 0 && mounted) {
+        notify(
+          context,
+          '${formatPlayTime(minutes * 60)} added to ${session.title}. '
+          'Press L3 on the game to correct it.',
+        );
+      }
     } catch (error) {
       LoggerService.instance.e('Ultimate: playtime not saved: $error');
       if (mounted) notify(context, describeError(error), error: true);

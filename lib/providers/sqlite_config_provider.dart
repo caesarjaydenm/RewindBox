@@ -105,7 +105,8 @@ class SqliteConfigProvider extends ChangeNotifier with WidgetsBindingObserver {
       .where(
         (s) =>
             s.folderName != SystemFolderNames.all &&
-            s.folderName != SystemFolderNames.favorites,
+            s.folderName != SystemFolderNames.favorites &&
+            s.folderName != ExternalSystems.collections,
       )
       .toList();
   List<SystemModel> get availableSystems => _availableSystems;

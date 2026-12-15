@@ -11,13 +11,16 @@ import '../data/collections_repository.dart';
 import '../data/ultimate_database.dart';
 import '../services/artwork_picker.dart';
 import '../services/game_library.dart';
+import '../widgets/backlog_widgets.dart';
 import '../widgets/ultimate_ui.dart';
 import 'game_menu.dart';
 import 'game_picker.dart';
 
-/// Top-level page of the collections, next to the platforms.
+/// The collections, as a top-level tab or opened from the console menu.
 class CollectionsScreen extends StatefulWidget {
-  const CollectionsScreen({super.key});
+  const CollectionsScreen({super.key, this.asPage = false});
+
+  final bool asPage;
 
   @override
   State<CollectionsScreen> createState() => _CollectionsScreenState();
@@ -26,6 +29,9 @@ class CollectionsScreen extends StatefulWidget {
 class _CollectionsScreenState extends State<CollectionsScreen> {
   List<GameCollection>? _collections;
   String _artwork = '';
+
+  /// Covers of the first games, for collections without artwork.
+  Map<String, List<File>> _covers = const {};
 
   @override
   void initState() {
@@ -37,9 +43,23 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
     final collections = await CollectionsRepository.all();
     final artwork = await UltimateDatabase.subdirectory('artwork');
     if (!mounted) return;
+    final files = context.read<FileProvider>();
+    final games = {
+      for (final game in await GameLibrary.load()) game.ref: game,
+    };
+    final covers = <String, List<File>>{};
+    for (final collection in collections) {
+      if (collection.artworkFile.isNotEmpty) continue;
+      covers[collection.id] = [
+        for (final entry in await CollectionsRepository.entries(collection.id))
+          ?games[entry.ref]?.cover(files),
+      ].take(4).toList();
+    }
+    if (!mounted) return;
     setState(() {
       _collections = collections;
       _artwork = artwork.path;
+      _covers = covers;
     });
   }
 
@@ -120,61 +140,134 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final actions = [
+      UltimateButton(
+        icon: Icons.add_rounded,
+        label: 'New collection',
+        onTap: _create,
+      ),
+    ];
+    return widget.asPage
+        ? UltimatePage(title: 'Collections', actions: actions, child: _content())
+        : UltimateTabHost(
+            title: 'Collections',
+            actions: actions,
+            child: _content(),
+          );
+  }
+
+  Widget _content() {
     final collections = _collections;
-    return UltimateTabHost(
-      title: 'Collections',
-      actions: [
-        UltimateButton(
-          icon: Icons.add_rounded,
-          label: 'New collection',
-          onTap: _create,
-        ),
-      ],
-      child: collections == null
-          ? const Center(child: CircularProgressIndicator())
-          : collections.isEmpty
-          ? const UltimateEmpty(
-              'Group games from any platform. Create a collection, then add '
-              'games to it here or from a games list with L3.',
-            )
-          : ListView.builder(
-              itemCount: collections.length,
-              itemBuilder: (context, index) {
-                final collection = collections[index];
-                final count = collection.gameCount;
-                return Row(
-                  children: [
-                    Expanded(
-                      child: UltimateTile(
-                        leading: UltimateArt(
-                          file: collection.artworkFile.isEmpty
-                              ? null
-                              : File(
-                                  path.join(_artwork, collection.artworkFile),
-                                ),
-                          width: 44.r,
-                          height: 44.r,
-                          fallback: Icons.collections_bookmark_rounded,
-                        ),
-                        title: collection.name,
-                        subtitle: count == 1 ? '1 game' : '$count games',
-                        trailing: collection.pinned
-                            ? Icon(Icons.push_pin_rounded, size: 14.r)
-                            : null,
-                        onTap: () => _open(collection),
-                        onLongPress: () => _options(collection),
+    if (collections == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (collections.isEmpty) {
+      return const UltimateEmpty(
+        'Group games from any platform. Create a collection, then add '
+        'games to it here or from a games list with L3.',
+      );
+    }
+    return GridView.builder(
+      padding: EdgeInsets.only(bottom: 24.r),
+      gridDelegate: coverGrid(width: 170, ratio: 1.02),
+      itemCount: collections.length,
+      itemBuilder: (context, index) => _card(collections[index]),
+    );
+  }
+
+  Widget _card(GameCollection collection) {
+    final count = collection.gameCount;
+    final covers = _covers[collection.id] ?? const <File>[];
+    final Widget art;
+    if (collection.artworkFile.isNotEmpty || covers.length < 2) {
+      art = Poster(
+        file: collection.artworkFile.isNotEmpty
+            ? File(path.join(_artwork, collection.artworkFile))
+            : covers.firstOrNull,
+        title: collection.name,
+        cacheWidth: 520,
+      );
+    } else {
+      art = Row(
+        children: [
+          for (final cover in covers)
+            Expanded(
+              child: Poster(
+                file: cover,
+                title: collection.name,
+                showTitle: false,
+              ),
+            ),
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: FocusFrame(
+            lift: 1.03,
+            radius: 14.r,
+            label: '${collection.name}, $count games',
+            onTap: () => _open(collection),
+            onLongPress: () => _options(collection),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                art,
+                if (collection.pinned)
+                  Positioned(
+                    right: 6.r,
+                    top: 6.r,
+                    child: CircleAvatar(
+                      radius: 10.r,
+                      backgroundColor: Colors.black54,
+                      child: Icon(
+                        Icons.push_pin_rounded,
+                        size: 12.r,
+                        color: Colors.white,
                       ),
                     ),
-                    SizedBox(width: 6.r),
-                    UltimateButton(
-                      icon: Icons.more_horiz_rounded,
-                      label: 'Options',
-                      onTap: () => _options(collection),
-                    ),
-                  ],
-                );
-              },
+                  ),
+              ],
             ),
+          ),
+        ),
+        SizedBox(height: 5.r),
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    collection.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12.r,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Text(
+                    count == 1 ? '1 game' : '$count games',
+                    style: TextStyle(fontSize: 10.r),
+                  ),
+                ],
+              ),
+            ),
+            FocusFrame(
+              radius: 14.r,
+              label: 'Options of ${collection.name}',
+              onTap: () => _options(collection),
+              child: Padding(
+                padding: EdgeInsets.all(5.r),
+                child: Icon(Icons.more_horiz_rounded, size: 16.r),
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

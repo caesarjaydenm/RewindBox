@@ -3,6 +3,8 @@ import '../../../widgets/neo_glass_bubble.dart';
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:neostation/ultimate/data/game_ref.dart';
+import 'package:neostation/ultimate/screens/collections_screen.dart';
 import 'package:neostation/l10n/app_locale.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -387,6 +389,14 @@ class _MySystemsCarouselState extends State<MySystemsCarousel> {
           identity: systemInfo.folderName ?? systemInfo.title ?? 'all',
           builder: (context) => targetScreen,
         );
+      } else if (systemInfo.folderName == ExternalSystems.collections) {
+        if (context.mounted) {
+          await ConsoleBubbleScope.open<void>(
+            context,
+            identity: ExternalSystems.collections,
+            builder: (context) => const CollectionsScreen(asPage: true),
+          );
+        }
       } else if (systemInfo.folderName == 'android') {
         final systemMeta = configProvider.detectedSystems.firstWhere(
           (system) => system.folderName == 'android',

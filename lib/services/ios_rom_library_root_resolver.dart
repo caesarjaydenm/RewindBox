@@ -39,7 +39,7 @@ class IosRomLibraryRootResolver {
         .map((name) => name.trim().toLowerCase())
         .where((name) => name.isNotEmpty)
         .toSet()
-      ..removeAll(<String>{'all', 'android', 'favorites', 'recent'});
+      ..removeAll(<String>{'all', 'android', 'favorites', 'recent', 'collections'});
 
     if (aliases.isEmpty) return rootPath;
 

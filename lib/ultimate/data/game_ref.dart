@@ -32,6 +32,12 @@ abstract final class ExternalSystems {
   static const String pc = 'steam';
   static const List<String> all = [ios, pc];
 
+  /// Console menu entry that opens the collections. It holds no games.
+  static const String collections = 'collections';
+
+  /// Shown in the console menu even without games.
+  static const List<String> alwaysVisible = [ios, pc, collections];
+
   static const String pathPrefix = 'rewindbox-ext://';
 
   static bool isExternalPath(String? romPath) =>

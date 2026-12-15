@@ -10,6 +10,7 @@ import '../data/play_sessions_repository.dart';
 import '../services/game_library.dart';
 import '../services/play_statistics.dart';
 import '../widgets/ultimate_ui.dart';
+import 'playtime_editor.dart';
 
 const List<String> _months = [
   'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
@@ -108,6 +109,20 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
             ),
           ]),
           SizedBox(height: 10.r),
+          UltimateTile(
+            icon: Icons.timer_rounded,
+            title: 'Edit total playtime',
+            onTap: () async {
+              Navigator.of(dialog).pop();
+              if (await editPlaytime(
+                context,
+                ref: game.ref,
+                title: game.title,
+              )) {
+                await _load();
+              }
+            },
+          ),
           UltimateTile(
             icon: Icons.check_rounded,
             title: 'Close',
@@ -249,7 +264,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
           'Session history started with this version. Earlier playtime is '
           'kept in the lifetime totals, without dates. "Verified" is '
           'foreground time of a built-in engine. Time in other apps is '
-          'estimated until you confirm it.',
+          'estimated; you can correct any total.',
         ),
         SizedBox(height: 20.r),
       ],

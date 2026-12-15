@@ -9,6 +9,8 @@ import 'dart:io';
 import 'dart:async';
 import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart';
+import 'package:neostation/ultimate/data/game_ref.dart';
+import 'package:neostation/ultimate/screens/collections_screen.dart';
 import 'package:neostation/l10n/app_locale.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:neostation/responsive.dart';
@@ -457,6 +459,14 @@ class MySystems extends StatelessWidget {
             context,
             identity: systemInfo.folderName ?? systemInfo.title ?? 'all',
             builder: (context) => targetScreen,
+          );
+        }
+      } else if (systemInfo.folderName == ExternalSystems.collections) {
+        if (context.mounted) {
+          await ConsoleBubbleScope.open<void>(
+            context,
+            identity: ExternalSystems.collections,
+            builder: (context) => const CollectionsScreen(asPage: true),
           );
         }
       } else if (systemInfo.folderName == 'android') {

@@ -7,6 +7,8 @@ import 'package:neostation/models/my_systems.dart';
 import 'package:neostation/providers/file_provider.dart';
 import 'package:neostation/providers/sqlite_config_provider.dart';
 import 'package:neostation/providers/sqlite_database_provider.dart';
+import 'package:neostation/ultimate/data/collections_repository.dart';
+import 'package:neostation/ultimate/data/game_ref.dart';
 
 List<SystemInfo> buildSystemsList({
   required BuildContext context,
@@ -50,6 +52,12 @@ List<SystemInfo> buildSystemsList({
             totalStorage: AppLocale.appsCount
                 .getString(context)
                 .replaceFirst('{count}', system.romCount.toString()),
+          );
+        } else if (system.folderName == ExternalSystems.collections) {
+          final count = CollectionsRepository.knownCount;
+          return info.copyWith(
+            numOfRoms: count,
+            totalStorage: count == 1 ? '1 collection' : '$count collections',
           );
         } else if (system.folderName == SystemFolderNames.favorites) {
           return info.copyWith(

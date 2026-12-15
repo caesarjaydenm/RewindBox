@@ -15,9 +15,9 @@ class UltimateDatabase {
   UltimateDatabase._();
 
   static const String fileName = 'ultimate.sqlite';
-  static const int schemaVersion = 1;
+  static const int schemaVersion = 2;
 
-  /// Statements of schema v1. Only `IF NOT EXISTS`: safe to run again.
+  /// Every statement of the schema. Only `IF NOT EXISTS`: safe to run again.
   static const List<String> schema = [
     '''
 CREATE TABLE IF NOT EXISTS external_games (
@@ -107,6 +107,15 @@ CREATE TABLE IF NOT EXISTS boot_animations (
 CREATE TABLE IF NOT EXISTS ultimate_settings (
   name TEXT PRIMARY KEY,
   value TEXT NOT NULL
+)''',
+    '''
+CREATE TABLE IF NOT EXISTS playtime_ledger (
+  system_folder TEXT NOT NULL,
+  filename TEXT NOT NULL,
+  play_time INTEGER NOT NULL DEFAULT 0,
+  last_played TEXT NOT NULL DEFAULT '',
+  is_favorite INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (system_folder, filename)
 )''',
   ];
 

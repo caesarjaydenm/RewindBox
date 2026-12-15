@@ -1,0 +1,28 @@
+{
+  "system": {
+    "id": "collections",
+    "multidisc": false,
+    "name": "Collections",
+    "short_name": "Collections",
+    "details": {
+      "manufacturer": "",
+      "release_date": "1900-01-01",
+      "description": "Your own groups of games, from any platform.",
+      "type": "virtual",
+      "collection_kind": "favorites"
+    },
+    "ids": {
+      "screenscraper": null,
+      "retroachievements": null
+    },
+    "folders": [
+      "collections"
+    ],
+    "colors": [
+      "#7C4DFF",
+      "#00BFA5"
+    ],
+    "extensions": []
+  },
+  "emulators": []
+}

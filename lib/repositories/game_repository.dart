@@ -15,6 +15,7 @@ import '../services/rpcs3_library_file_deletion.dart';
 import '../services/rpcs3_library_service.dart';
 import '../ultimate/data/external_games_repository.dart';
 import '../ultimate/data/game_ref.dart';
+import '../ultimate/data/playtime_ledger.dart';
 
 /// Repository for game data access operations.
 class GameRepository {
@@ -450,8 +451,15 @@ class GameRepository {
   }
 
   /// Resets play time and last played timestamp for a ROM.
-  static Future<void> resetPlayTime(String systemFolderName, String romname) =>
-      SqliteService.resetRomPlayTime(systemFolderName, romname);
+  static Future<void> resetPlayTime(
+    String systemFolderName,
+    String romname,
+  ) async {
+    await SqliteService.resetRomPlayTime(systemFolderName, romname);
+    if (Platform.isIOS) {
+      await PlaytimeLedger.note(GameRef(systemFolderName, romname), 0);
+    }
+  }
 
   /// Sets per-ROM emulator override.
   static Future<void> setEmulatorOverride(

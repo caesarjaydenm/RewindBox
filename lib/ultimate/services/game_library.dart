@@ -40,6 +40,14 @@ class LibraryEntry {
     final file = File(game.getImagePath(ref.system, 'box2d', files));
     return file.existsSync() ? file : null;
   }
+
+  File? background(FileProvider files) {
+    for (final type in const ['fanarts', 'screenshots']) {
+      final file = File(game.getImagePath(ref.system, type, files));
+      if (file.existsSync()) return file;
+    }
+    return null;
+  }
 }
 
 class GameLibrary {

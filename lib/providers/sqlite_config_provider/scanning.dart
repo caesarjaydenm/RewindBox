@@ -381,6 +381,7 @@ extension SqliteConfigScanning on SqliteConfigProvider {
         _totalSystemsToScan = _detectedSystems.length;
         _scanStatus = 'Scanning ROMs...';
         await _scanRomsInBackground();
+        if (Platform.isIOS) await UltimateStartup.afterScan();
       }
 
       // Apply preferred order
@@ -795,7 +796,7 @@ extension SqliteConfigScanning on SqliteConfigProvider {
           updatedSystem.folderName == 'all' ||
           updatedSystem.folderName == SystemFolderNames.favorites ||
           (Platform.isIOS &&
-              ExternalSystems.all.contains(updatedSystem.folderName)) ||
+              ExternalSystems.alwaysVisible.contains(updatedSystem.folderName)) ||
           (Platform.isIOS &&
               (DolphinInternalV2Service.isDolphinSystem(
                     updatedSystem.folderName,
@@ -1116,10 +1117,11 @@ extension SqliteConfigScanning on SqliteConfigProvider {
     final priorityMap = <String, int>{
       'all': 1,
       'favorites': 2,
-      'music': 3,
-      'android': 4,
-      ExternalSystems.ios: 5,
-      ExternalSystems.pc: 6,
+      ExternalSystems.collections: 3,
+      'music': 4,
+      'android': 5,
+      ExternalSystems.ios: 6,
+      ExternalSystems.pc: 7,
     };
 
     _detectedSystems.sort((a, b) {
