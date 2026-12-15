@@ -1,0 +1,25 @@
+# Second way to build the RewindBox Ultimate IPA, when GitHub has no free Mac.
+# Nothing starts by itself: choose Start new build in Codemagic.
+workflows:
+  test-lite: &build
+    name: RewindBox Test (installs next to RewindBox)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      flutter: 3.47.2
+      xcode: 26.3
+      vars:
+        MODE: test-lite
+    scripts:
+      - name: Build the IPA
+        script: bash build-utils/ultimate/build_ipa.sh
+    artifacts:
+      - build/ultimate/out/*
+  upgrade:
+    <<: *build
+    name: RewindBox upgrade (updates the real app in place)
+    environment:
+      flutter: 3.47.2
+      xcode: 26.3
+      vars:
+        MODE: upgrade

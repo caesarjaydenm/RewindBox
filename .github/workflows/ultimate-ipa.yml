@@ -118,63 +118,8 @@ jobs:
           flutter-version: 3.47.2
           channel: stable
           cache: true
-      - name: Resolve the locked dependencies
-        run: flutter pub get --enforce-lockfile
-      - name: Create the iOS host the Flutter build reads
-        run: |
-          set -euo pipefail
-          flutter precache --ios
-          python3 packages/dolphin_internal_bridge/ci/build_support.py scaffold
-      - name: Compile App.framework
-        run: |
-          set -euo pipefail
-          DEFINES="$(python3 - <<'PY'
-          import base64, os
-          values = {
-              'NEOSTATION_EXPERIMENTAL_STIKJIT_MELONX': 'true',
-              'NEOSTATION_MELONX_BUNDLE_ID': 'com.nur.nx',
-          }
-          for name in ('SCREENSCRAPER_DEV_ID', 'SCREENSCRAPER_DEV_PASSWORD'):
-              value = os.environ.get(name, '').strip()
-              if value:
-                  values[name] = value
-          print(','.join(base64.b64encode(f'{k}={v}'.encode()).decode() for k, v in values.items()))
-          PY
-          )"
-          if [ -z "${SCREENSCRAPER_DEV_ID:-}" ]; then
-            echo '::warning::No ScreenScraper developer credentials: scraping will not work in this build.'
-          fi
-          mkdir -p build/ultimate/products
-          # The arguments Xcode passes in a release build (flutter_tools/bin/xcode_backend.dart).
-          flutter assemble --no-version-check \
-            --output="$PWD/build/ultimate/products/" \
-            -dTargetPlatform=ios \
-            -dTargetFile=lib/main.dart \
-            -dBuildMode=release \
-            -dConfiguration=Release \
-            -dIosArchs=arm64 \
-            -dSdkRoot="$(xcrun --sdk iphoneos --show-sdk-path)" \
-            -dTreeShakeIcons=true \
-            -dTrackWidgetCreation=false \
-            -dDartObfuscation=false \
-            -dAction=build \
-            -dSrcRoot="$PWD/ios" \
-            --DartDefines="$DEFINES" \
-            release_ios_bundle_flutter_assets
-          ls -la build/ultimate/products/App.framework
-      - name: Download the original IPA
-        run: curl --fail --location --retry 3 --output build/ultimate/base.ipa "$BASE_URL"
       - name: Build the IPA
-        run: |
-          set -euo pipefail
-          mkdir -p build/ultimate/out
-          python3 -B build-utils/ultimate/graft_ipa.py \
-            --base build/ultimate/base.ipa \
-            --framework build/ultimate/products/App.framework \
-            --mode "$MODE" \
-            --output "build/ultimate/out/RewindBox-Ultimate-$MODE.ipa" \
-            | tee build/ultimate/out/receipt.json
-          cat build/ultimate/out/receipt.json >> "$GITHUB_STEP_SUMMARY"
+        run: bash build-utils/ultimate/build_ipa.sh
       - uses: actions/upload-artifact@v4
         with:
           name: RewindBox-Ultimate-${{ env.MODE }}
