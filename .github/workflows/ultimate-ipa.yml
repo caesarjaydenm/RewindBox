@@ -46,6 +46,20 @@ jobs:
           flutter test test/ultimate test/nav_tabs_test.dart \
             test/storage_tools_row_test.dart test/system_repository_test.dart \
             test/system_info_catalog_coverage_test.dart
+      - name: Print small copies of the pictures
+        if: always()
+        run: |
+          python3 -m pip install --quiet pillow
+          python3 - <<'PY'
+          import base64, glob, io, os
+          from PIL import Image
+          for name in sorted(glob.glob('build/ultimate/screens/*.png')):
+              out = io.BytesIO()
+              Image.open(name).convert('RGB').save(out, 'JPEG', quality=70)
+              text = base64.b64encode(out.getvalue()).decode()
+              for i in range(0, len(text), 4000):
+                  print('PICTURE', os.path.basename(name)[:-4], text[i:i + 4000])
+          PY
       - name: Keep the pictures of the pages
         if: always()
         uses: actions/upload-artifact@v4
