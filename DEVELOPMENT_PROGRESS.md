@@ -2,9 +2,12 @@
 
 Last update: 15 December 2026.
 
-**Nothing here has been compiled or run on a device yet.** The code was written
-without access to the Flutter SDK. The first GitHub Actions run is the first
-compilation; expect it to report errors to fix.
+**Not run on a device yet.** The Dart code passes `flutter analyze` without
+errors and the new tests pass on GitHub Actions. The original suite fails 25 tests
+on the untouched sources and 29 on this branch. The four new ones are layout checks
+affected by the three extra tabs: the header takes two rows on an iPad with very
+large text, the Glacier tab strip sits about 4 pixels off centre, and a test draws
+the strip without the scaling that the real header applies.
 
 ## Audit
 
@@ -23,13 +26,13 @@ compilation; expect it to report errors to fix.
 | Phase | Code | Verified |
 | --- | --- | --- |
 | 0 Data protection | Separate database, snapshot before first use, backup and merge-only restore | SQL run on SQLite |
-| 1 iOS platform | Platform, editor, artwork, shortcut and URL launch, playtime question, NFS entry | Shortcut address: test written, not run |
-| 2 PC / Steam | Same, plus provider interface, Steam store details, library import | Not run |
-| 3 Boot animations | Global, platform, game, sound, volume, skip, import, preview | Not run |
+| 1 iOS platform | Platform, editor, artwork, shortcut and URL launch, playtime question, NFS entry | Shortcut address and storage tested |
+| 2 PC / Steam | Same, plus provider interface, Steam store details, library import | Compiles; launch rules tested where they apply |
+| 3 Boot animations | Global, platform, game, sound, volume, skip, import, preview | Compiles; launch rules tested where they apply |
 | 4 Collections | Create, rename, delete, pin, order, artwork, sort, multiple membership | SQL run on SQLite |
-| 5 Statistics | Figures, periods, charts, platforms, kinds, yearly recap | Tests written, not run |
-| Backlog (added) | Status, rating, notes, dates, wishlist, random pick | Tests written, not run |
-| 6 Interface | Three L1/R1 tabs, L3 game menu, controller focus, Glacier glyphs | Not run |
+| 5 Statistics | Figures, periods, charts, platforms, kinds, yearly recap | Rules tested |
+| Backlog (added) | Status, rating, notes, dates, wishlist, random pick | Rules tested |
+| 6 Interface | Three L1/R1 tabs, L3 game menu, controller focus, Glacier glyphs | Compiles; launch rules tested where they apply |
 | 7 Build | Workflow, IPA assembly with engine check | IPA assembly run on the real 0.0.11 IPA |
 
 ## What was checked here
