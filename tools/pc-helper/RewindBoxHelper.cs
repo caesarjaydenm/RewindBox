@@ -327,7 +327,7 @@ static class Helper
             BackColor = Color.White;
             Put(new Label(), "Pairing code", 24, 20, 400, 24);
             code.Font = new Font("Consolas", 26f, FontStyle.Bold);
-            Put(code, Shown(), 18, 44, 430, 52);
+            Put(code, CodeText(), 18, 44, 430, 52);
             Put(new Label(), "On your iPhone, in RewindBox: Settings › Tools › RewindBox "
                 + "Ultimate › Gaming PC. Enter this code once. Keep it to yourself.",
                 24, 102, 412, 46);
@@ -354,7 +354,7 @@ static class Helper
                 if (MessageBox.Show(this, "The paired iPhone will have to enter the new code.",
                     Text, MessageBoxButtons.OKCancel) != DialogResult.OK) return;
                 NewKey();
-                code.Text = Shown();
+                code.Text = CodeText();
             };
             Button quit = new Button();
             Put(quit, "Quit helper", 316, 276, 120, 34);
@@ -375,7 +375,7 @@ static class Helper
             Controls.Add(control);
         }
 
-        static string Shown()
+        static string CodeText()
         {
             return key.Substring(0, 4) + "-" + key.Substring(4, 4) + "-" + key.Substring(8, 4);
         }
