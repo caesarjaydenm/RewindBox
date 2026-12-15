@@ -75,6 +75,7 @@ extension _GamepadNav on _SystemGamesListState {
           _handleSelectContextAction, // Select + X - Mute/refresh.
       onSelectModifierY: _showRandomGameDialog, // Select + Y - Random.
       onRightStickClick: _inspectSelectedBox, // Examine the 3D box.
+      onLeftStickClick: _openUltimateMenu, // L3: collections, backlog, boot.
       onLeftBumper: _handleLeftBumper,
       onRightBumper: _handleRightBumper,
       onPreviousTab: _handleLeftBumper, // Key Q.

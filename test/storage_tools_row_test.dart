@@ -99,10 +99,11 @@ void main() {
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     final key = await pumpTools(tester);
     // The Cheats & Enhancements catalogue follows it (docs/ENHANCEMENTS.md).
-    expect(key.currentState!.getItemCount(), 5);
+    // RewindBox Ultimate is last (docs/ultimate/FEATURES.md).
+    expect(key.currentState!.getItemCount(), 6);
 
     final all = rows(tester);
-    expect(all, hasLength(5));
+    expect(all, hasLength(6));
     final storage = all[3];
     expect(storage.icon, Symbols.storage_rounded);
     expect(storage.title, english[StorageLocale.toolTitle]);
@@ -114,8 +115,8 @@ void main() {
     expect(storage.key, isA<GlobalKey>(), reason: 'its own row key');
     expect(
       {for (final row in all) row.key}.length,
-      5,
-      reason: 'five distinct row keys',
+      6,
+      reason: 'six distinct row keys',
     );
     // The BIOS checker stays just before it and is no longer selected.
     expect(all[2].icon, Symbols.fact_check_rounded);

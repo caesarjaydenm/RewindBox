@@ -1,6 +1,7 @@
 import 'dart:io';
 import '../models/system_model.dart';
 import '../data/datasources/sqlite_service.dart';
+import '../ultimate/data/game_ref.dart';
 
 /// Repository for handling system data (app_systems - read-only)
 class SystemRepository {
@@ -72,6 +73,17 @@ class SystemRepository {
     // Merely exposing these systems does not initialize either native Core.
     if (Platform.isIOS) {
       for (final folderName in const <String>['ps2', 'ps3']) {
+        if (visible.any((system) => system.folderName == folderName)) continue;
+        for (final system in allSystems) {
+          if (system.folderName == folderName) {
+            visible.add(system);
+            break;
+          }
+        }
+      }
+      // Native iOS and PC / Steam games are added by hand: both platforms
+      // stay reachable at zero games.
+      for (final folderName in ExternalSystems.all) {
         if (visible.any((system) => system.folderName == folderName)) continue;
         for (final system in allSystems) {
           if (system.folderName == folderName) {

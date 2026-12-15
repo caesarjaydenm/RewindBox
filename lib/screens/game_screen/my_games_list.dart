@@ -74,6 +74,10 @@ import '../../constants/system_folder_names.dart';
 import '../../utils/artwork_cache.dart';
 import '../../utils/game_list_update.dart';
 import '../../widgets/game_box/game_box_library.dart';
+import '../../ultimate/data/game_ref.dart';
+import '../../ultimate/screens/external_game_editor.dart';
+import '../../ultimate/screens/game_menu.dart';
+import '../../ultimate/widgets/ultimate_ui.dart';
 
 import 'package:neostation/themes/chrome_surface.dart';
 
@@ -707,6 +711,43 @@ class _SystemGamesListState extends State<SystemGamesList> {
     _inspectBoxOf(game);
   }
 
+  /// L3: collections, backlog and boot animation of the selected game. On an
+  /// empty iOS or PC / Steam list it adds the first game.
+  Future<void> _openUltimateMenu() async {
+    if (_isGameLaunching || widget.system.folderName == 'music') return;
+    final game = _selectedGame;
+    if (game == null) return _addExternalGame();
+    final changed = await GameMenu.show(
+      context,
+      ref: GameRef.ofGame(game, widget.system.folderName),
+      title: game.name,
+    );
+    if (changed && mounted) await _reloadAfterExternalEdit();
+  }
+
+  bool get _isExternalLibrary =>
+      Platform.isIOS && ExternalSystems.all.contains(widget.system.folderName);
+
+  Future<void> _addExternalGame() async {
+    if (!_isExternalLibrary) return;
+    final saved = await ExternalGameEditor.show(
+      context,
+      system: widget.system.folderName,
+    );
+    if (saved && mounted) await _reloadAfterExternalEdit();
+  }
+
+  Future<void> _reloadAfterExternalEdit() async {
+    // An edited cover keeps its file name in the media folder.
+    imageCache.clear();
+    imageCache.clearLiveImages();
+    _artworkVersion++;
+    await _loadGames();
+    if (!mounted) return;
+    await context.read<SqliteConfigProvider>().refreshSystem(widget.system);
+    if (mounted) await _databaseProvider.refresh();
+  }
+
   /// "Play" in the list view: the box opens first (unless its opening is
   /// turned off or the game has no front scan), then the usual launch runs
   /// with all its checks. Every other case goes straight to that launch.
@@ -856,6 +897,38 @@ class _SystemGamesListState extends State<SystemGamesList> {
                     ),
                   );
                 },
+              ),
+            if (!_isGameLaunching && _isExternalLibrary)
+              Positioned(
+                bottom: 10.r,
+                right: 10.r,
+                child: SafeArea(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (_selectedGame != null) ...[
+                        ExcludeFocus(
+                          child: UltimateButton(
+                            icon: Icons.more_horiz_rounded,
+                            label: 'Options (L3)',
+                            onTap: _openUltimateMenu,
+                          ),
+                        ),
+                        SizedBox(width: 6.r),
+                      ],
+                      ExcludeFocus(
+                        child: UltimateButton(
+                          icon: Icons.add_rounded,
+                          label:
+                              widget.system.folderName == ExternalSystems.ios
+                              ? 'Add iOS game'
+                              : 'Add PC game',
+                          onTap: _addExternalGame,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             // LIBRETRO_INTERNAL_BEGIN: playlist_actions
             if (!_isGameLaunching && _isLibretroLibrary)

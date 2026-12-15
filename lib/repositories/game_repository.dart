@@ -13,6 +13,8 @@ import '../services/game_file_deletion.dart';
 import '../services/rpcs3_internal_service.dart';
 import '../services/rpcs3_library_file_deletion.dart';
 import '../services/rpcs3_library_service.dart';
+import '../ultimate/data/external_games_repository.dart';
+import '../ultimate/data/game_ref.dart';
 
 /// Repository for game data access operations.
 class GameRepository {
@@ -80,6 +82,20 @@ class GameRepository {
     String? romPath,
     FileProvider? fileProvider,
   }) async {
+    // A native or streamed game is only an entry: no file is deleted.
+    if (ExternalSystems.isExternalPath(romPath)) {
+      final game = await ExternalGamesRepository.byPath(romPath);
+      if (game == null) {
+        await SqliteService.deleteGame(
+          appSystemId ?? systemFolderName,
+          filename,
+          romPath: romPath!,
+        );
+      } else {
+        await ExternalGamesRepository.delete(game);
+      }
+      return;
+    }
     if (Platform.isIOS && systemFolderName.toLowerCase() == 'switch') {
       final extension = romPath?.split('.').last.toLowerCase();
       if (!MelonxInternalService.isRetiredLink(romPath ?? '') &&

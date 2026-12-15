@@ -10,6 +10,7 @@ import 'package:neostation/services/android_service.dart';
 import 'package:neostation/services/saf_directory_service.dart';
 import 'package:neostation/services/logger_service.dart';
 import 'package:neostation/services/config_service.dart';
+import 'package:neostation/ultimate/data/game_ref.dart';
 
 import 'dart:io';
 import 'dart:convert';
@@ -779,7 +780,8 @@ class SqliteDatabaseService {
     final lowerPath = romPath.toLowerCase();
     return lowerPath.startsWith('armsx2://') ||
         lowerPath.startsWith('melonx://') ||
-        lowerPath.startsWith('rpcs3-library://');
+        lowerPath.startsWith('rpcs3-library://') ||
+        lowerPath.startsWith(ExternalSystems.pathPrefix);
   }
 
   static Future<({int removed, Set<String> knownPaths})>

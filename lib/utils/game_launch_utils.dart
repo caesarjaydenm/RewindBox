@@ -4,6 +4,8 @@ import '../models/system_model.dart';
 import '../providers/file_provider.dart';
 import '../services/game_service.dart';
 import '../services/game_launch_manager.dart';
+import '../ultimate/data/game_ref.dart';
+import '../ultimate/services/external_launch.dart';
 import '../widgets/game_launch_dialog.dart';
 
 /// Standardizes the game launch workflow: Session initialization -> Progress Dialog -> Delay -> Execution -> Monitoring.
@@ -31,6 +33,18 @@ Future<void> launchGameWithDialog({
   Future<void> Function(BuildContext context, GameLaunchResult result)?
   onLaunchFailed,
 }) async {
+  // Native iOS and streamed PC games run in another app: there is no engine to
+  // start or to monitor here.
+  if (ExternalSystems.isExternalPath(game.romPath)) {
+    return launchExternalGame(
+      context: context,
+      game: game,
+      system: system,
+      onGameClosed: onGameClosed,
+      onLaunchFailed: onLaunchFailed,
+    );
+  }
+
   // Open the launch-pending window immediately so a transient app resume during
   // the dialog/handoff can't clear the Now Playing state (see
   // GameService.isGameLaunchInProgress). Closed by _registerGameLaunch on
@@ -39,6 +53,15 @@ Future<void> launchGameWithDialog({
   await GameLaunchManager().beginSession();
   if (!context.mounted) {
     GameService.clearLaunchPending();
+    return;
+  }
+
+  // Optional boot animation. Music is already paused, and the media of the
+  // animation is released before the engine starts.
+  await playBootAnimationFor(context, system, game);
+  if (!context.mounted) {
+    GameService.clearLaunchPending();
+    GameLaunchManager().onDialogDisposed();
     return;
   }
 

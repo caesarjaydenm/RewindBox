@@ -16,6 +16,7 @@ import 'package:neostation/screens/storage/storage_audit_screen.dart';
 import 'package:neostation/l10n/pairing_file_locale.dart';
 import 'package:neostation/services/logger_service.dart';
 import 'package:neostation/services/pairing_file_service.dart';
+import 'package:neostation/ultimate/screens/ultimate_settings_page.dart';
 import 'package:neostation/widgets/custom_notification.dart';
 
 import 'settings_title.dart';
@@ -68,10 +69,11 @@ class ToolsSettingsContentState extends State<ToolsSettingsContent> {
   /// analysis fourth and the Cheats & Enhancements catalogue fifth, on iOS.
   /// The StikDebug fallback row was removed: the integrated helper is the
   /// only JIT method.
-  int getItemCount() => _showBiosChecker ? 5 : 2;
+  /// RewindBox Ultimate is the sixth row, on iOS.
+  int getItemCount() => _showBiosChecker ? 6 : 2;
 
   final List<GlobalKey> _rowKeys = List<GlobalKey>.generate(
-    5,
+    6,
     (_) => GlobalKey(),
   );
 
@@ -90,6 +92,12 @@ class ToolsSettingsContentState extends State<ToolsSettingsContent> {
   void _openEnhancements() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => const EnhancementsCatalogScreen()),
+    );
+  }
+
+  void _openUltimate() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const UltimateSettingsPage()),
     );
   }
 
@@ -112,6 +120,10 @@ class ToolsSettingsContentState extends State<ToolsSettingsContent> {
   }
 
   void selectItem(int index) {
+    if (index == 5 && _showEnhancements) {
+      _openUltimate();
+      return;
+    }
     if (index == 4 && _showEnhancements) {
       _openEnhancements();
       return;
@@ -338,6 +350,20 @@ class ToolsSettingsContentState extends State<ToolsSettingsContent> {
                       widget.isContentFocused &&
                       widget.selectedContentIndex == 4,
                   onTap: _openEnhancements,
+                  trailing: const Icon(Icons.chevron_right),
+                ),
+              if (_showEnhancements)
+                SettingsCardRow(
+                  key: _rowKeys[5],
+                  icon: Symbols.rocket_launch_rounded,
+                  title: 'RewindBox Ultimate',
+                  subtitle:
+                      'Boot animations, Steam, playtime, backup and restore',
+                  subtitleMaxLines: 4,
+                  selected:
+                      widget.isContentFocused &&
+                      widget.selectedContentIndex == 5,
+                  onTap: _openUltimate,
                   trailing: const Icon(Icons.chevron_right),
                 ),
             ],

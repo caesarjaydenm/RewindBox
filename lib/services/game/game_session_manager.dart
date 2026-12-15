@@ -8,6 +8,7 @@ import '../../repositories/game_repository.dart';
 import '../../repositories/system_repository.dart';
 import '../game_session_persistence.dart';
 import '../frontend_media_gate.dart';
+import '../../ultimate/services/play_session_recorder.dart';
 
 /// Owns the game-session lifecycle and its mutable tracking state.
 ///
@@ -153,6 +154,7 @@ class GameSessionManager {
     _launchedEmulatorExe = emulatorExeName;
     _currentGameSystem = system;
     _currentGame = game;
+    PlaySessionRecorder.instance.begin(system, game, emulatorExeName);
 
     if (Platform.isAndroid) {
       GameSessionPersistence.saveGameSession(
@@ -173,6 +175,7 @@ class GameSessionManager {
   static void cancelGameLaunch() {
     if (!_isGameLaunched) return;
     _stopPlaytimeTimer();
+    PlaySessionRecorder.instance.cancel();
     _isGameLaunched = false;
     _launchPending = false;
     _gameLaunchTime = null;
@@ -234,6 +237,7 @@ class GameSessionManager {
         );
       }
     }
+    await PlaySessionRecorder.instance.finish();
 
     _stopPlaytimeTimer();
 
@@ -262,8 +266,12 @@ class GameSessionManager {
     GameModel game,
     int elapsedSeconds,
   ) async {
+    // Session history, and the time without what an embedded engine spent in
+    // the background.
+    final active = PlaySessionRecorder.instance.credit(elapsedSeconds);
+    if (active <= 0) return;
     try {
-      await GameRepository.updatePlayTime(game.romPath!, elapsedSeconds);
+      await GameRepository.updatePlayTime(game.romPath!, active);
     } catch (e) {
       _log.e('Error saving game time: $e');
     }

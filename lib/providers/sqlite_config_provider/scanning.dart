@@ -164,6 +164,7 @@ extension SqliteConfigScanning on SqliteConfigProvider {
     try {
       // Reload from synchronized database during initialization
       await _loadAvailableSystems();
+      if (Platform.isIOS) await UltimateStartup.beforeScan();
 
       // Detect if we are in "Fast Scan" mode (without ROM folders)
       _isFastScan = _config.romFolders.isEmpty;
@@ -794,6 +795,8 @@ extension SqliteConfigScanning on SqliteConfigProvider {
           updatedSystem.folderName == 'all' ||
           updatedSystem.folderName == SystemFolderNames.favorites ||
           (Platform.isIOS &&
+              ExternalSystems.all.contains(updatedSystem.folderName)) ||
+          (Platform.isIOS &&
               (DolphinInternalV2Service.isDolphinSystem(
                     updatedSystem.folderName,
                   ) ||
@@ -1115,6 +1118,8 @@ extension SqliteConfigScanning on SqliteConfigProvider {
       'favorites': 2,
       'music': 3,
       'android': 4,
+      ExternalSystems.ios: 5,
+      ExternalSystems.pc: 6,
     };
 
     _detectedSystems.sort((a, b) {

@@ -18,7 +18,9 @@ void main() {
   }
 
   test('canonical indices are unchanged; the consoles tab is appended', () {
-    expect(NavTab.values.map((tab) => tab.index), [0, 1, 2, 3, 4, 5, 6, 7]);
+    expect(NavTab.values.map((tab) => tab.index), [
+      0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, //
+    ]);
     expect(NavTab.systems.index, 0);
     expect(NavTab.search.index, 1);
     expect(NavTab.achievements.index, 2);
@@ -27,6 +29,9 @@ void main() {
     expect(NavTab.library.index, 5);
     expect(NavTab.consoles.index, 6);
     expect(NavTab.airplay.index, 7);
+    expect(NavTab.collections.index, 8);
+    expect(NavTab.backlog.index, 9);
+    expect(NavTab.statistics.index, 10);
   });
 
   test('the display order places every tab once, consoles after Systems', () {
@@ -55,6 +60,9 @@ void main() {
       NavTab.scraper,
       NavTab.settings,
       NavTab.library,
+      NavTab.collections,
+      NavTab.backlog,
+      NavTab.statistics,
     ]);
   });
 
@@ -71,6 +79,9 @@ void main() {
       NavTab.airplay,
       NavTab.settings,
       NavTab.library,
+      NavTab.collections,
+      NavTab.backlog,
+      NavTab.statistics,
     ]);
     expect(hidableNavTabs(), isNot(contains(NavTab.consoles)));
     expect(hidableNavTabs(), [
@@ -111,8 +122,11 @@ void main() {
     expect(cycleNavTab(visible, NavTab.consoles, 1), NavTab.search);
     expect(cycleNavTab(visible, NavTab.search, -1), NavTab.consoles);
     expect(cycleNavTab(visible, NavTab.consoles, -1), NavTab.systems);
-    expect(cycleNavTab(visible, NavTab.systems, -1), NavTab.library);
-    expect(cycleNavTab(visible, NavTab.library, 1), NavTab.systems);
+    expect(cycleNavTab(visible, NavTab.systems, -1), NavTab.statistics);
+    expect(cycleNavTab(visible, NavTab.library, 1), NavTab.collections);
+    expect(cycleNavTab(visible, NavTab.collections, 1), NavTab.backlog);
+    expect(cycleNavTab(visible, NavTab.backlog, 1), NavTab.statistics);
+    expect(cycleNavTab(visible, NavTab.statistics, 1), NavTab.systems);
 
     // A full RB round visits every tab once, in display order.
     var tab = NavTab.systems;
@@ -136,7 +150,7 @@ void main() {
       expect(cycleNavTab(visible, NavTab.airplay, -1), NavTab.consoles);
       // Search was hidden while selected: step from Systems.
       expect(cycleNavTab(visible, NavTab.search, 1), NavTab.consoles);
-      expect(cycleNavTab(visible, NavTab.search, -1), NavTab.library);
+      expect(cycleNavTab(visible, NavTab.search, -1), NavTab.statistics);
       expect(cycleNavTab(const [], NavTab.systems, 1), isNull);
     },
   );

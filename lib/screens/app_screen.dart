@@ -37,6 +37,11 @@ import 'package:neostation/services/game_service.dart';
 import 'package:neostation/services/home_music_service.dart';
 import 'package:neostation/providers/theme_provider.dart';
 import 'package:neostation/repositories/emulator_repository.dart';
+import 'package:neostation/ultimate/screens/backlog_screen.dart';
+import 'package:neostation/ultimate/screens/collections_screen.dart';
+import 'package:neostation/ultimate/screens/statistics_screen.dart';
+import 'package:neostation/ultimate/ultimate_startup.dart';
+import 'package:neostation/ultimate/widgets/ultimate_ui.dart';
 
 import 'dart:async';
 import 'dart:io';
@@ -72,8 +77,17 @@ abstract final class AppTabs {
   /// Screen sharing, appended to preserve existing canonical identities.
   static const int airplay = 7;
 
+  /// RewindBox Ultimate pages, appended for the same reason.
+  static const int collections = 8;
+  static const int backlog = 9;
+  static const int statistics = 10;
+
   /// Total number of tabs.
-  static const int count = 8;
+  static const int count = 11;
+
+  /// Pages whose input goes through [UltimateTabHost].
+  static bool isUltimate(int index) =>
+      index == collections || index == backlog || index == statistics;
 }
 
 /// Tab and theme producer of the secondary display.
@@ -109,6 +123,12 @@ class AppScreenSecondaryDisplay {
         return 'Library';
       case AppTabs.airplay:
         return 'AirPlay';
+      case AppTabs.collections:
+        return 'Collections';
+      case AppTabs.backlog:
+        return 'Backlog';
+      case AppTabs.statistics:
+        return 'Statistics';
     }
     return '';
   }
@@ -337,6 +357,8 @@ class AppScreenState extends State<AppScreen> with WidgetsBindingObserver {
       // Ambient music (Build 448): one voice for every section, from the
       // first frame of the frontend.
       unawaited(HomeMusicService().attachFrontend());
+
+      if (Platform.isIOS) unawaited(UltimateStartup.onMainScreen(context));
     });
 
     // Secondary-display theme sync is attached in didChangeDependencies, where
@@ -580,6 +602,10 @@ class AppScreenState extends State<AppScreen> with WidgetsBindingObserver {
   // to allow for context-aware navigation patterns (Grid vs List vs Paged).
 
   void _navigateContentRight() {
+    if (AppTabs.isUltimate(_selectedTabIndex)) {
+      UltimateTabHost.move(TraversalDirection.right);
+      return;
+    }
     if (_selectedTabIndex == AppTabs.airplay) {
       if (AirPlayScreen.canSwitchTabs) _navigateToNextTab();
       return;
@@ -602,6 +628,10 @@ class AppScreenState extends State<AppScreen> with WidgetsBindingObserver {
   }
 
   void _navigateContentLeft() {
+    if (AppTabs.isUltimate(_selectedTabIndex)) {
+      UltimateTabHost.move(TraversalDirection.left);
+      return;
+    }
     if (_selectedTabIndex == AppTabs.airplay) {
       if (AirPlayScreen.canSwitchTabs) _navigateToPreviousTab();
       return;
@@ -629,6 +659,9 @@ class AppScreenState extends State<AppScreen> with WidgetsBindingObserver {
   /// mounted. Keeping a second route to the same screen is what caused the
   /// double-dispatch bug fixed in #255.
   bool _navigateContentDown() {
+    if (AppTabs.isUltimate(_selectedTabIndex)) {
+      return UltimateTabHost.move(TraversalDirection.down);
+    }
     if (_selectedTabIndex == AppTabs.airplay) {
       return AirPlayScreen.navigateDown();
     }
@@ -647,6 +680,9 @@ class AppScreenState extends State<AppScreen> with WidgetsBindingObserver {
   }
 
   bool _navigateContentUp() {
+    if (AppTabs.isUltimate(_selectedTabIndex)) {
+      return UltimateTabHost.move(TraversalDirection.up);
+    }
     if (_selectedTabIndex == AppTabs.airplay) return AirPlayScreen.navigateUp();
     if (_selectedTabIndex == AppTabs.systems) return true;
     if (_selectedTabIndex == AppTabs.scraper) {
@@ -681,6 +717,10 @@ class AppScreenState extends State<AppScreen> with WidgetsBindingObserver {
   }
 
   void _selectCurrentItem() async {
+    if (AppTabs.isUltimate(_selectedTabIndex)) {
+      UltimateTabHost.select();
+      return;
+    }
     if (_selectedTabIndex == AppTabs.airplay) {
       AirPlayScreen.selectCurrent();
       return;
@@ -910,6 +950,12 @@ class AppScreenState extends State<AppScreen> with WidgetsBindingObserver {
           onPreviousTab: _navigateToPreviousTab,
           onNextTab: _navigateToNextTab,
         );
+      case AppTabs.collections:
+        return const CollectionsScreen();
+      case AppTabs.backlog:
+        return const BacklogScreen();
+      case AppTabs.statistics:
+        return const StatisticsScreen();
       case AppTabs.consoles:
         // The page pushes its own gamepad layer (like RAContent), which
         // deactivates this screen's handler; LB/RB come back here.

@@ -29,7 +29,8 @@ const String glacierBackgroundAsset = 'assets/images/glacier/background.webp';
 const String glacierEmblemAsset = 'assets/images/glacier/emblem.png';
 
 /// The Glacier navigation glyph of a tab (`systems`, `consoles`, `search`,
-/// `airplay`, `achievements`, `scraper`, `settings`, `library`): white
+/// `airplay`, `achievements`, `scraper`, `settings`, `library`,
+/// `collections`, `backlog`, `statistics`): white
 /// artwork tinted at runtime.
 String glacierNavGlyphAsset(String tabName) =>
     'assets/images/glacier/nav/$tabName.png';

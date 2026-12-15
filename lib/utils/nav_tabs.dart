@@ -23,6 +23,9 @@ enum NavTab {
   library,
   consoles,
   airplay,
+  collections,
+  backlog,
+  statistics,
 }
 
 /// Catalog a tab's [NavTabSpec.labelKey] belongs to.
@@ -33,6 +36,9 @@ enum NavTabLabelCatalog {
   /// [LibretroLocale] key (the embedded-console texts).
   libretro,
   neoplay,
+
+  /// English text of RewindBox Ultimate, used as it is.
+  ultimate,
 }
 
 /// Static description of one navigation tab: how it is drawn, whether the user
@@ -166,6 +172,28 @@ const Map<NavTab, NavTabSpec> navTabSpecs = {
     iconData: Icons.airplay_rounded,
     available: _isIOS,
   ),
+  // RewindBox Ultimate (docs/ultimate/FEATURES.md).
+  NavTab.collections: NavTabSpec(
+    icon: '',
+    labelKey: 'Collections',
+    labelCatalog: NavTabLabelCatalog.ultimate,
+    iconData: Symbols.collections_bookmark_rounded,
+    available: _isIOS,
+  ),
+  NavTab.backlog: NavTabSpec(
+    icon: '',
+    labelKey: 'Backlog',
+    labelCatalog: NavTabLabelCatalog.ultimate,
+    iconData: Symbols.checklist_rounded,
+    available: _isIOS,
+  ),
+  NavTab.statistics: NavTabSpec(
+    icon: '',
+    labelKey: 'Statistics',
+    labelCatalog: NavTabLabelCatalog.ultimate,
+    iconData: Symbols.bar_chart_rounded,
+    available: _isIOS,
+  ),
 };
 
 // Torn out as top-level functions so [navTabSpecs] can stay `const`.
@@ -196,6 +224,9 @@ const List<NavTab> navTabDisplayOrder = [
   NavTab.scraper,
   NavTab.settings,
   NavTab.library,
+  NavTab.collections,
+  NavTab.backlog,
+  NavTab.statistics,
 ];
 
 /// Position of [tab] in [navTabDisplayOrder]. A tab missing from that list
@@ -249,5 +280,6 @@ String navTabLabel(BuildContext context, NavTab tab) {
     NavTabLabelCatalog.app => spec.labelKey.getString(context),
     NavTabLabelCatalog.neoplay =>
       'AirPlay · ${NeoPlayLocale.get(context, spec.labelKey)}',
+    NavTabLabelCatalog.ultimate => spec.labelKey,
   };
 }
