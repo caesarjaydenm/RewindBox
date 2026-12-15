@@ -46,6 +46,13 @@ jobs:
           flutter test test/ultimate test/nav_tabs_test.dart \
             test/storage_tools_row_test.dart test/system_repository_test.dart \
             test/system_info_catalog_coverage_test.dart
+      - name: Keep the pictures of the pages
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screens
+          path: build/ultimate/screens
+          if-no-files-found: ignore
   original-suite:
     if: contains(github.event.head_commit.message, '[suite]')
     # The same tests on this branch and on the untouched original sources, so
