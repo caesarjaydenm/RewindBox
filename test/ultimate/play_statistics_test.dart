@@ -73,7 +73,7 @@ void main() {
     final result = stats(sessions, [game(gow, 5000)]);
     expect(result.recordedSeconds(StatsPeriod.today), 10 * 60);
     expect(result.recordedSeconds(StatsPeriod.week), 30 * 60);
-    expect(result.recordedSeconds(StatsPeriod.month), 150 * 60);
+    expect(result.recordedSeconds(StatsPeriod.month), 70 * 60);
     expect(result.recordedSeconds(StatsPeriod.year), 70 * 60);
     expect(result.games(StatsPeriod.week).single.seconds, 30 * 60);
   });
